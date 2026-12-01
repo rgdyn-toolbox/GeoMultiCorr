@@ -90,11 +90,21 @@
 {{ kv(entry) }}
 {% if entry.get("n_components", 1) > 1 %}<div class="alert">The pair network of {{ pz }} has {{ entry.n_components }} disconnected components: their relative displacement is not measured by any pair.</div>{% endif %}
 {% endfor %}
+{% for pz, rows in s.get("recipes", {}).items() %}
+<h3>{{ pz }} — pairing recipe</h3>
+<p class="note">One row per <code>update_pairs</code> call, in order (pairing_recipe JSON); each pair's <code>pa_strategy</code> is "seq:strategy". n added: pairs not already in the layer. The figures are below.</p>
+{{ grid(rows) }}
+{% endfor %}
 
 {% elif rec.stage == "correlate" %}
 {{ per_pzone(s) }}
 {% for pz, groups in s.get("plans", {}).items() %}
 <h3>{{ pz }} — correlation plan groups</h3>
+{{ grid(groups) }}
+{% endfor %}
+{% for pz, groups in s.get("effective_plans", {}).items() %}
+<h3>{{ pz }} — correlation parameters as prepared</h3>
+<p class="note">What each group of pairs actually got (effective plan); "scalar" is the call's own arguments.</p>
 {{ grid(groups) }}
 {% endfor %}
 

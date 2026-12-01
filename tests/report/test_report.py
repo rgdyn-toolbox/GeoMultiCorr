@@ -149,6 +149,60 @@ def test_no_records_no_report(tmp_path):
     assert render_report(tmp_path, pdf=False) == {}
 
 
+def test_effective_plan_groups_are_a_table(run_dir):
+    """TO_DO 04 #12a: the groups each pair actually got, one table per pzone."""
+    write_record(
+        run_dir,
+        StageRecord(
+            stage="correlate",
+            status="ok",
+            pzones=["P"],
+            summary={
+                "pzones": {"P": {"n_scripts": 2}},
+                "effective_plans": {
+                    "P": [
+                        {
+                            "group": "scalar",
+                            "n_pairs": 2,
+                            "corr_algorithm": "asp_bm",
+                            "corr_kernel": [15, 15],
+                            "corr_search": None,
+                            "corr_seed_mode": 1,
+                        }
+                    ]
+                },
+            },
+        ),
+    )
+    html = render_report(run_dir, pdf=False)["html"].read_text()
+    assert "P — correlation parameters as prepared" in html
+    assert "scalar" in html and "asp_bm" in html
+
+
+def test_pairing_recipe_is_a_table(run_dir):
+    """TO_DO 04 #31: one row per update_pairs call, under the pairs stage."""
+    write_record(
+        run_dir,
+        StageRecord(
+            stage="pairs",
+            status="ok",
+            pzones=["P"],
+            summary={
+                "pzones": {"P": {"n_pairs": 2}},
+                "recipes": {
+                    "P": [
+                        {"seq": 1, "strategy": "redundancy", "max_step": 2},
+                        {"seq": 2, "strategy": "similarity", "per_image": 1},
+                    ]
+                },
+            },
+        ),
+    )
+    html = render_report(run_dir, pdf=False)["html"].read_text()
+    assert "P — pairing recipe" in html
+    assert "redundancy" in html and "similarity" in html
+
+
 def test_worst_pairs_and_fmt():
     assert [p["pa_key"] for p in collect_mod.worst_pairs(PAIRS, 1)] == ["b"]
     assert collect_mod.fmt(None) == "—"

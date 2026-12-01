@@ -89,6 +89,7 @@ def run(ctx: StageContext, section, rec) -> None:
                 buffer=spec.buffer,
                 clip=spec.clip,
                 overwrite=spec.overwrite,
+                dissolve=spec.dissolve,
             )
             rec.add_artifact(f"{pz}/moving_areas", path, ctx.project_root)
 

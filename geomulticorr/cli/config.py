@@ -105,6 +105,8 @@ class ProjectConfig(_Model):
     path: pathlib.Path
     epsg: int | str | None = None
     empty_geodatabase: pathlib.Path | None = None
+    # Geodatabase of a new project: "empty" (default) or "project".
+    template: Literal["empty", "project"] | None = None
 
 
 class ReportOutputs(_Model):
@@ -167,10 +169,13 @@ class ReferenceDemSpec(_PerPzone):
 
 
 class MovingAreasSpec(_PerPzone):
-    source: pathlib.Path
+    #: One file, or a list of files merged into one layer (``origin`` column).
+    source: pathlib.Path | list[pathlib.Path]
+    #: Layer of every file that has several.
     layer: str | None = None
     buffer: float | None = None
     clip: bool = True
+    dissolve: bool = False
 
 
 class PrepareConfig(_Section):
@@ -341,6 +346,9 @@ class CorrelateConfig(_Section):
     cores: int = 8
     walltime: str = "12:00:00"
     correval: bool = True
+    #: Write ``correlation_plan_<name>[_<type>]_effective.json`` (what each
+    #: pair actually got) beside the input plan.
+    write_plan: bool = True
     launch: bool = True
     dry_run: bool = False
     #: Instead of preparing/launching, collect finished cluster jobs.
