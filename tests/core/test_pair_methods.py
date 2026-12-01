@@ -258,6 +258,39 @@ class TestStatusAndReprs:
         assert s["pa_pz_name"] == "Pz" and s["pa_dt_days"] == 14
         assert s["pa_type"] == "opt" and s["pa_left_sensor"] == "planetscope"
 
+    def test_to_pdserie_carries_the_keys(self, tmp_path):
+        s = _pair(tmp_path).to_pdserie()
+        assert s["pa_key"] == KEY
+        assert s["pa_left_key"] == "Pz_2024-01-01_planetscope"
+        assert s["pa_right_key"] == "Pz_2024-01-15_planetscope"
+
+    def test_signed_angle_is_a_nan_float_placeholder(self, tmp_path):
+        value = _pair(tmp_path).to_pdserie()["pa_signed_angle"]
+        assert isinstance(value, float) and np.isnan(value)
+
+    def test_to_pdserie_keys_are_the_layer_schema(self, tmp_path):
+        keys = list(_pair(tmp_path).to_pdserie().index)
+        assert keys == [*gmc_pair.PAIR_LAYER_COLUMNS, "geometry"]
+
+
+class TestSplitPaKey:
+    def test_gives_the_two_thumb_keys(self):
+        assert gmc_pair.split_pa_key(
+            "Pz_2024-01-01_planetscope_3m__2024-01-15_sentinel-2"
+        ) == ("Pz_2024-01-01_planetscope_3m", "Pz_2024-01-15_sentinel-2")
+
+    @pytest.mark.parametrize(
+        "old",
+        [
+            "Pz_2024-01-01-planetscope_2024-01-15-planetscope",  # pre-"__" format
+            "Pz",
+            "Pz___2024-01-15_planetscope",
+            "_2024-01-01_a__2024-01-15_b",
+        ],
+    )
+    def test_old_or_malformed_keys_give_none(self, old):
+        assert gmc_pair.split_pa_key(old) is None
+
 
 class TestRasterLoaders:
     def test_magn_and_cc_cached(self, tmp_path, fake_raster):

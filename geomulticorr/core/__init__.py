@@ -27,6 +27,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # ---------------------------------------------------------------------------- #
 from geomulticorr.core.session import Session, open_gmc_session
+from geomulticorr.core._project import create_project, create_geodatabase
 from geomulticorr.core.pair import Pair
 from geomulticorr.core.thumb import Thumb
 from geomulticorr.core.pzone import Pzone

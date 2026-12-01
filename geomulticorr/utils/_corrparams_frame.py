@@ -284,6 +284,7 @@ def corrparams_frame_from_pairs(
     explicit_search_above_days: float = 0.0,
     group_params: Mapping[str, Mapping[str, Any]] | None = None,
     params_by_pair: Mapping[str, Mapping[str, Any]] | None = None,
+    pair_groups: Sequence[str] | None = None,
 ) -> pd.DataFrame:
     """Derive parameters for every pair and return them as a frame.
 
@@ -314,6 +315,10 @@ def corrparams_frame_from_pairs(
     :param group_params: ``{group_key: {"corr_kernel": …, "corr_search": …}}``
         overriding the derivation for a whole group.
     :param params_by_pair: ``{pa_key: {...}}`` overriding a single pair.
+    :param pair_groups: A group key per pair, used instead of the derived
+        ``(sensor, Δt bin)`` key where it is non-empty. An effective plan
+        records groups that are not Δt bins (``"scalar"``), and replaying it
+        must look those up, not the derived key.
     :returns: A frame matching :data:`CORRPARAMS_FRAME_COLUMNS`.
     """
     n = len(pa_keys)
@@ -328,7 +333,13 @@ def corrparams_frame_from_pairs(
     pz_seq = [pz] * n if isinstance(pz, str) else list(pz)
     si = list(sensor_i) if sensor_i is not None else [""] * n
     sj = list(sensor_j) if sensor_j is not None else [""] * n
-    for name, seq in (("pz", pz_seq), ("sensor_i", si), ("sensor_j", sj)):
+    given_groups = list(pair_groups) if pair_groups is not None else [""] * n
+    for name, seq in (
+        ("pz", pz_seq),
+        ("sensor_i", si),
+        ("sensor_j", sj),
+        ("pair_groups", given_groups),
+    ):
         if len(seq) != n:
             raise ValueError(f"{name} must have length {n}, got {len(seq)}")
 
@@ -341,7 +352,9 @@ def corrparams_frame_from_pairs(
         key = str(pa_keys[i])
         dt = float(dt_days[i])
         res = float(resolution_m[i])
-        group = group_key(si[i], assign_dt_bin(dt, edges, labels))
+        group = str(given_groups[i] or "") or group_key(
+            si[i], assign_dt_bin(dt, edges, labels)
+        )
 
         derived = suggest_parameters(
             res,
@@ -475,6 +488,9 @@ def corrparams_frame_from_plan(plan: Mapping[str, Any]) -> pd.DataFrame:
         sensor_j=[p.get("sensor_j", "") for p in pairs],
         group_params=groups,
         params_by_pair=overrides,
+        # The recorded group, when the plan has one: an explorer plan records
+        # the derived key (same result), an effective plan records "scalar".
+        pair_groups=[str(p.get("group") or "") for p in pairs],
         **{
             key: assumptions[key] for key in _PLAN_ASSUMPTION_KEYS if key in assumptions
         },

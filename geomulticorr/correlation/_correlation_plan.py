@@ -55,6 +55,9 @@ Public API:
 - :func:`write_correlation_plan` / :func:`read_correlation_plan`.
 - :func:`plan_path` — the canonical location for a named plan.
 - :func:`resolve_pair_params` — the ``scalar -> group -> override`` precedence.
+- :func:`build_effective_plan` / :func:`effective_plan_path` — the plan of
+  what ``prepare_pairs_correlation`` actually resolved
+  (``correlation_plan_<name>_effective.json``).
 """
 
 from __future__ import annotations
@@ -202,6 +205,120 @@ def build_correlation_plan(
             "correlation results and quality statistics — see the per-pair stats JSON",
         ],
     }
+
+
+#: Group of the pairs that took the call's scalar arguments (no plan group).
+SCALAR_GROUP: str = "scalar"
+
+#: Plan name of an effective plan written by a call made without ``plan=``.
+PREPARED_PLAN_NAME: str = "prepared"
+
+
+def effective_plan_path(
+    directory: pathlib.Path | str,
+    name: str = PREPARED_PLAN_NAME,
+    image_type: str = "opt",
+) -> pathlib.Path:
+    """Path of the effective plan ``prepare_pairs_correlation`` writes.
+
+    ``correlation_plan_<name>_effective.json`` for optical pairs,
+    ``correlation_plan_<name>_<type>_effective.json`` for the other image
+    types (they share the pzone's ``image_correlation`` folder). The
+    ``_effective`` suffix keeps it beside the input plan of the same name,
+    never over it.
+
+    :param directory: The pzone's ``image_correlation`` folder.
+    :param name: The input plan's name, or ``"prepared"`` with no plan.
+    :param image_type: The pairs' image type.
+    """
+    stem = str(name) if image_type in ("", "opt", None) else f"{name}_{image_type}"
+    return plan_path(directory, f"{stem}_effective")
+
+
+def build_effective_plan(
+    *,
+    name: str,
+    pzone: str,
+    image_type: str,
+    scalars: Mapping[str, Any],
+    pairs: Sequence[Mapping[str, Any]],
+    plan_document: Mapping[str, Any] | None = None,
+    overrides: Mapping[str, Mapping[str, Any]] | None = None,
+) -> dict:
+    """The plan of what ``prepare_pairs_correlation`` actually resolved. Pure.
+
+    Unlike an explorer plan, which records what was *proposed*, this records
+    the parameters each pair got after ``scalar -> group -> override``, so a
+    run started with scalar arguments alone leaves a trace too.
+
+    - Pairs that took no plan group go to the group :data:`SCALAR_GROUP`,
+      whose parameters are the call's scalars.
+    - A plan group's parameters are the scalars refined by that group, i.e.
+      what its pairs got before any override.
+    - ``overrides`` keeps only the pairs an override really applied to.
+    - Each pair row keeps its facts (``pa_key``, ``dt_days``, ``resolution_m``,
+      sensors, ``group``) plus ``source``, ``params`` and ``action``.
+
+    Replayable: :func:`~geomulticorr.utils._corrparams_frame.corrparams_frame_from_plan`
+    looks each pair's group up by the ``group`` recorded here.
+
+    :param name: The input plan's name, or ``"prepared"``.
+    :param pzone: The pzone of every pair in *pairs*.
+    :param image_type: Their image type.
+    :param scalars: The call's scalar ASP arguments.
+    :param pairs: One row per pair; ``group`` is the input plan's group (``""``
+        when none), ``source`` and ``params`` the output of
+        :func:`resolve_pair_params`.
+    :param plan_document: The input plan, if one was given.
+    :param overrides: The merged ``plan overrides + params_by_pair``.
+    :returns: A JSON-safe dict, written with :func:`write_correlation_plan`.
+    """
+    plan_document = dict(plan_document or {})
+    plan_groups = dict(plan_document.get("groups") or {})
+    overrides = dict(overrides or {})
+    scalar_params = {k: v for k, v in dict(scalars).items() if k in PLAN_PARAM_KEYS}
+
+    rows, counts, used_overrides = [], {}, {}
+    for pair in pairs:
+        row = dict(pair)
+        group = str(row.get("group") or "")
+        if group not in plan_groups:
+            group = SCALAR_GROUP
+        row["group"] = group
+        counts[group] = counts.get(group, 0) + 1
+        if row.get("source") == "override":
+            block = dict(overrides.get(str(row["pa_key"])) or {})
+            used_overrides[str(row["pa_key"])] = {
+                k: v for k, v in block.items() if k in PLAN_PARAM_KEYS
+            }
+        rows.append(row)
+
+    groups = {}
+    for group, n in counts.items():
+        if group == SCALAR_GROUP:
+            params, origin = dict(scalar_params), "scalar"
+        else:
+            params, _ = resolve_pair_params(
+                "", group, scalar_params, groups=plan_groups
+            )
+            origin = "plan"
+        groups[group] = {"params": params, "n_pairs": n, "origin": origin}
+
+    document = build_correlation_plan(
+        name=name,
+        pzone=pzone,
+        assumptions=plan_document.get("assumptions") or {},
+        groups=groups,
+        overrides=used_overrides,
+        pairs=rows,
+        relevant_params=plan_document.get("relevant_params") or [],
+        dt_bin_edges=plan_document.get("dt_bin_edges") or [],
+    )
+    document["kind"] = "effective"
+    document["image_type"] = str(image_type)
+    document["input_plan"] = plan_document.get("name") if plan_document else None
+    document["scalars"] = _jsonable(scalar_params)
+    return document
 
 
 def write_correlation_plan(

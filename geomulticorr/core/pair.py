@@ -66,6 +66,55 @@ if not ROOT_OUTPUTS.exists():
     ROOT_OUTPUTS.mkdir()
 # END if
 
+# Columns of the geodatabase ``Pairs`` layer (geometry aside), in order, with
+# the pandas dtype each one holds.  ``Pair.to_pdserie`` emits exactly these
+# keys; see ``THUMB_LAYER_COLUMNS`` in ``thumb.py`` for who else reads it.
+PAIR_LAYER_COLUMNS: dict[str, str] = {
+    "pa_pz_name": "str",
+    "pa_key": "str",
+    "pa_left_key": "str",
+    "pa_right_key": "str",
+    "pa_path": "str",
+    "pa_left_date": "str",
+    "pa_left_datetime": "datetime64[ns]",
+    "pa_left_sensor": "str",
+    "pa_right_date": "str",
+    "pa_right_datetime": "datetime64[ns]",
+    "pa_right_sensor": "str",
+    "pa_dt_days": "int64",
+    "pa_dt_months": "float64",
+    "pa_dt_years": "float64",
+    "pa_direction": "str",
+    "pa_disparity_f_path": "str",
+    "pa_status": "str",
+    "pa_type": "str",
+    "pa_signed_angle": "float64",
+    "pa_strategy": "str",
+}
+
+
+def split_pa_key(pa_key: str) -> tuple[str, str] | None:
+    """The two thumb keys a pair key is made of, or ``None`` if it is not one.
+
+    ``pa_key`` is ``<pz>_<rest_L>__<rest_R>``: the two ``th_key``s with the
+    pzone written once. ``"__"`` never occurs inside a ``th_key`` (``Thumb``
+    rejects empty fields), so splitting on it gives the thumb names back
+    exactly. This is the only parser of the key; everything else treats it as
+    opaque.
+
+    Keys from before this format (a ``-`` between date and sensor, no ``__``)
+    return ``None``: those pairs must be recreated with ``update_pairs``.
+
+    :param pa_key: A pair key, i.e. a pair folder name.
+    :returns: ``(left_th_key, right_th_key)``, e.g.
+        ``("Pz_2020-01-01_planetscope", "Pz_2020-02-01_planetscope")``.
+    """
+    pz_name, _, rest = str(pa_key).partition("_")
+    parts = rest.split("__")
+    if not (pz_name and len(parts) == 2 and all(parts)):
+        return None
+    return f"{pz_name}_{parts[0]}", f"{pz_name}_{parts[1]}"
+
 
 class Pair:
     """
@@ -148,19 +197,18 @@ class Pair:
                 pa_type is not None and parent.exists()
             ), "this path is not leading to a well-formed pair"
 
-            # The key is {pz}_{th_key_L minus pz}__{th_key_R minus pz}: "__" never
-            # occurs inside a th_key (Thumb rejects empty fields), so splitting on
-            # it gives the two thumb names back exactly.
-            pz_name, _, rest = target_path.name.partition("_")
-            parts = rest.split("__")
-            assert len(parts) == 2 and all(parts) and pz_name, (
+            # The key is {pz}_{th_key_L minus pz}__{th_key_R minus pz}; see
+            # split_pa_key, the only parser.
+            th_keys = split_pa_key(target_path.name)
+            assert th_keys is not None, (
                 f"{target_path.name!r}: this path is not leading to a well-formed pair "
                 f"(expected <pzone>_<date>_<sensor>[_<res>m]__<date>_<sensor>[_<res>m]; "
                 f"pairs made with an older GeoMultiCorr must be recreated with update_pairs)"
             )
+            pz_name = target_path.name.partition("_")[0]
             thumbs_pzone_path = session.thumb_dir(pz_name, pa_type)
             left_path, right_path = (
-                Path(thumbs_pzone_path, f"{pz_name}_{part}.tif") for part in parts
+                Path(thumbs_pzone_path, f"{key}.tif") for key in th_keys
             )
 
             # Make Thumbs from them
@@ -189,6 +237,12 @@ class Pair:
         self.pa_key = f"{self.pa_pz_name}_{_rest[0]}__{_rest[1]}"
         self.pa_left = left
         self.pa_right = right
+        # Signed view-angle of the pair (degrees). Placeholder, not computed
+        # yet: a real float nan, never None (dtype stays float in the layer).
+        self.pa_signed_angle = float("nan")
+        # "<seq>:<strategy>" of the update_pairs call that created the pair
+        # (see utils/_pairing_recipe.py); set by Session.update_pairs.
+        self.pa_strategy = ""
 
         # Temporal metadata
         _dt = right.th_date_datetime - left.th_date_datetime
@@ -311,12 +365,19 @@ status    : {self.pa_status}
         Serializes all pair attributes and file paths into a pandas Series for
         integration with GeoDataFrames and tabular workflows.
 
+        Its keys are :data:`PAIR_LAYER_COLUMNS` plus ``geometry``.
+        ``pa_left_key`` / ``pa_right_key`` are the two thumbs' ``th_key``, so
+        nothing downstream has to parse ``pa_key``.
+
         :return: Series containing pair metadata, dates, sensors, paths, and geometry.
         :rtype: pd.Series
         """
         return pd.Series(
             {
                 "pa_pz_name": self.pa_pz_name,
+                "pa_key": self.pa_key,
+                "pa_left_key": self.pa_left.th_key,
+                "pa_right_key": self.pa_right.th_key,
                 "pa_path": str(self.pa_path),
                 "pa_left_date": self.pa_left.th_date,
                 "pa_left_datetime": self.pa_left.th_date_datetime,
@@ -331,6 +392,10 @@ status    : {self.pa_status}
                 "pa_disparity_f_path": str(self.pa_disparity_f_path),
                 "pa_status": self.pa_status,
                 "pa_type": self.pa_type,
+                # getattr: a Pair built with Pair.__new__ (tests, old pickles)
+                # has no placeholder attribute.
+                "pa_signed_angle": float(getattr(self, "pa_signed_angle", np.nan)),
+                "pa_strategy": str(getattr(self, "pa_strategy", "") or ""),
                 "geometry": self.geometry,
             }
         )

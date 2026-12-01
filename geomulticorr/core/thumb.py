@@ -49,6 +49,26 @@ THUMBNAME_PATTERN = re.compile(
 # ("3m", "10m", "1p5m").  A '.' would be cut by ``name.split(".")``.
 RES_TAG_PATTERN = re.compile(r"^[0-9]+(p[0-9]+)?m$")
 
+# Columns of the geodatabase ``Thumbs`` layer (geometry aside), in order, with
+# the pandas dtype each one holds.  ``Thumb.to_pdserie`` emits exactly these
+# keys, ``create_geodatabase`` builds the empty layer from them and
+# ``tools/update_gpkg_templates.py`` adds the missing ones to the shipped
+# templates; a schema test pins all three to this one list.
+THUMB_LAYER_COLUMNS: dict[str, str] = {
+    "th_pz_name": "str",
+    "th_key": "str",
+    "th_path": "str",
+    "th_sensor": "str",
+    "th_date": "str",
+    "th_year": "int64",
+    "th_date_dec": "float64",
+    "th_date_datetime": "datetime64[ns]",
+    "th_valid": "int64",
+    "th_res": "float64",
+    "th_type": "str",
+    "th_signed_angle": "float64",
+}
+
 
 class Thumb:
     """
@@ -93,6 +113,9 @@ class Thumb:
             ``optical/``, or the ``elevation/<type>/`` subfolder name.
         :ivar th_res: Ground sample distance in CRS units, read from the file
             header; ``nan`` when it cannot be read.
+        :ivar th_signed_angle: Signed (left/right-looking) view angle in
+            degrees. Placeholder, always ``nan`` for now: the value is not
+            looked up yet.
         """
         target_path = Path(target_path)
 
@@ -159,6 +182,9 @@ class Thumb:
                     f"{target_path.name}: filename says {self.th_res_tag} but the "
                     f"header pixel size is {self.th_res:g}; the header is used"
                 )
+        # Signed view angle (degrees). Not looked up yet: a real float nan, not
+        # None, for the same dtype reason as th_res above.
+        self.th_signed_angle = float("nan")
 
     # END def
 
@@ -186,12 +212,15 @@ class Thumb:
         Serializes all thumbnail attributes into a pandas Series for easy integration
         with GeoDataFrames or tabular analyses.
 
+        Its keys are :data:`THUMB_LAYER_COLUMNS` plus ``geometry``.
+
         :return: Series containing thumb metadata (date, sensor, coordinates, etc.).
         :rtype: pd.Series
         """
         return pd.Series(
             {
                 "th_pz_name": self.th_pz_name,
+                "th_key": self.th_key,
                 "th_path": self.th_path,
                 "th_sensor": self.th_sensor,
                 "th_date": self.th_date,
@@ -201,6 +230,7 @@ class Thumb:
                 "th_valid": self.th_valid,
                 "th_res": float(self.th_res),
                 "th_type": self.th_type,
+                "th_signed_angle": float(self.th_signed_angle),
                 "geometry": self.geometry,
             }
         )
