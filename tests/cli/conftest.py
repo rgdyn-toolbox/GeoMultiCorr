@@ -100,6 +100,25 @@ class StubSession:
     def pz_dir(self, pz, kind=None):
         return self.root / pz / (kind or "")
 
+    def pairing_recipe_path(self, pz, image_type="opt"):
+        return self.root / pz / "image_correlation" / f"pairing_recipe_{pz}.json"
+
+    def load_pairing_recipe(self, pz, image_type="opt"):
+        # One recorded call per update_pairs call made so far, like the real trace.
+        calls = [
+            {
+                "seq": i + 1,
+                "strategy": kw["strategy"],
+                "params": dict(kw),
+                "n_pairs": 2,
+                "n_added": 2,
+                "pa_keys": ["a", "b"],
+                "figure": f"{pz}/figures/pairs/net_call{i + 1}.png",
+            }
+            for i, kw in enumerate(self.called("update_pairs"))
+        ]
+        return {"format": 1, "pz_name": pz, "image_type": image_type, "calls": calls}
+
     # ── write side ─────────────────────────────────────────────────────── #
     def update_pairs(self, **kwargs):
         self._rec("update_pairs", **kwargs)

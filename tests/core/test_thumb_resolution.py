@@ -102,6 +102,19 @@ class TestThumbResolution:
 
 
 class TestToPdserie:
+    def test_carries_th_key(self, thumb_file):
+        assert Thumb(thumb_file).to_pdserie()["th_key"] == thumb_file.stem
+
+    def test_signed_angle_is_a_nan_float_placeholder(self, thumb_file):
+        value = Thumb(thumb_file).to_pdserie()["th_signed_angle"]
+        assert isinstance(value, float) and np.isnan(value)
+
+    def test_keys_are_the_layer_schema_in_order(self, thumb_file):
+        from geomulticorr.core.thumb import THUMB_LAYER_COLUMNS
+
+        keys = list(Thumb(thumb_file).to_pdserie().index)
+        assert keys == [*THUMB_LAYER_COLUMNS, "geometry"]
+
     def test_carries_th_res(self, thumb_file):
         assert Thumb(thumb_file).to_pdserie()["th_res"] == pytest.approx(3.0)
 
@@ -109,10 +122,12 @@ class TestToPdserie:
         assert isinstance(Thumb(thumb_file).to_pdserie()["th_res"], float)
 
     def test_schema_is_otherwise_unchanged(self, thumb_file):
-        """Adding a column must not disturb the existing ones (th_type added 0.6.x)."""
+        """Adding a column must not disturb the existing ones (th_type added 0.6.x,
+        th_key and th_signed_angle 0.9.x)."""
         keys = set(Thumb(thumb_file).to_pdserie().index)
         assert keys == {
             "th_pz_name",
+            "th_key",
             "th_path",
             "th_sensor",
             "th_date",
@@ -122,6 +137,7 @@ class TestToPdserie:
             "th_valid",
             "th_res",
             "th_type",
+            "th_signed_angle",
             "geometry",
         }
 

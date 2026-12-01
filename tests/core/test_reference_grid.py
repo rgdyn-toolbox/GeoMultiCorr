@@ -395,6 +395,60 @@ class TestLoadMovingAreas:
         with pytest.raises(FileNotFoundError, match="load_moving_areas"):
             session.get_moving_areas("TestPz")
 
+    def test_list_of_files_in_two_crs(self, session, tmp_path):
+        """TO_DO 04 #16: two files, two CRS → one layer in the session CRS."""
+        session.build_reference_grid("TestPz", resolution=10.0)
+        polys = self._polygons()
+        a = tmp_path / "inventory.gpkg"
+        polys.iloc[[0]].to_crs(epsg=4326).to_file(a, layer="rg")
+        b = tmp_path / "urban.shp"
+        polys.iloc[[1]].to_crs(epsg=32631).to_file(b)
+
+        session.load_moving_areas("TestPz", [(a, "rg"), b])
+        stored = session.get_moving_areas("TestPz")
+        assert stored.crs.to_epsg() == EPSG
+        assert sorted(stored.ds["origin"]) == ["inventory.gpkg:rg", "urban.shp"]
+        # Both land where they were drawn (reprojection round trip, < 1 m).
+        for geom, ref in zip(stored.ds.sort_values("origin").geometry, polys.geometry):
+            assert geom.symmetric_difference(ref).area < 1.0
+
+    def test_list_mixes_objects_and_columns(self, session):
+        session.build_reference_grid("TestPz", resolution=10.0)
+        polys = self._polygons()
+        other = gpd.GeoDataFrame(
+            {"kind": ["urban"]},
+            geometry=[box(900_200.0, 6_450_020.0, 900_260.0, 6_450_060.0)],
+            crs=f"EPSG:{EPSG}",
+        )
+        other = other.rename_geometry("geom")
+        session.load_moving_areas("TestPz", [polys, gu.Vector(other)])
+        ds = session.get_moving_areas("TestPz").ds
+        assert len(ds) == 3
+        # The crop to the grid does not keep the row order.
+        assert sorted(ds["origin"]) == ["GeoDataFrame#0"] * 2 + ["Vector#1"]
+        assert {"name", "kind"} <= set(ds.columns)
+
+    def test_dissolve_keeps_one_row_per_source(self, session, tmp_path):
+        session.build_reference_grid("TestPz", resolution=10.0)
+        polys = self._polygons()
+        path = tmp_path / "inventory.gpkg"
+        polys.to_file(path)
+        session.load_moving_areas("TestPz", [path, polys.iloc[[0]]], dissolve=True)
+        ds = session.get_moving_areas("TestPz").ds
+        assert sorted(ds["origin"]) == ["GeoDataFrame#1", "inventory.gpkg"]
+
+    def test_single_source_gets_an_origin(self, session):
+        session.build_reference_grid("TestPz", resolution=10.0)
+        session.load_moving_areas("TestPz", self._polygons())
+        assert set(session.get_moving_areas("TestPz").ds["origin"]) == {
+            "GeoDataFrame#0"
+        }
+
+    def test_empty_list_raises(self, session):
+        session.build_reference_grid("TestPz", resolution=10.0)
+        with pytest.raises(ValueError, match="empty"):
+            session.load_moving_areas("TestPz", [])
+
     def test_crs_less_source_is_assumed_session_crs(self, session, caplog):
         session.build_reference_grid("TestPz", resolution=10.0)
         no_crs = self._polygons()

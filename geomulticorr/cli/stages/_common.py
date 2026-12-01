@@ -67,6 +67,7 @@ class StageContext:
             root,
             epsg_code=self.cfg.project.epsg,
             empty_geodatabase=self.cfg.project.empty_geodatabase,
+            template=self.cfg.project.template,
         )
         return self.session
 

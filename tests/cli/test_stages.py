@@ -90,6 +90,39 @@ class TestPairs:
         assert len(summary["thumbs"]) == 2  # the dem thumb is filtered out
         assert rec.pairs[0]["dt_days"] == 366.0
 
+    def test_recipe_is_read_from_the_trace(self, make_cfg, stub_session, tmp_path):
+        """TO_DO 04 #31: one row per update_pairs call, figures as artifacts."""
+        cfg = make_cfg(
+            pairs={
+                "groups": [
+                    {"strategy": "redundancy", "max_step": 2},
+                    {"strategy": "consecutive", "sensor_filter": "spot"},
+                ],
+                "figures": [],
+                "formats": ["png", "pdf"],
+            }
+        )
+        rec = _run("pairs", cfg, stub_session, tmp_path)
+        calls = stub_session.called("update_pairs")
+        assert all(c["save_figure"] for c in calls)
+        assert calls[0]["figure_formats"] == ("png", "pdf")
+        rows = rec.summary["recipes"]["Alpha"]
+        assert [(r["seq"], r["strategy"]) for r in rows] == [
+            (1, "redundancy"),
+            (2, "consecutive"),
+        ]
+        assert rows[1]["sensor_filter"] == "spot" and rows[0]["max_step"] == 2
+        assert rec.artifacts["Alpha/pairing_recipe_call2.png"] == (
+            "Alpha/figures/pairs/net_call2.png"
+        )
+        assert "Alpha/pairing_recipe" in rec.artifacts
+
+    def test_no_group_still_reports_the_recipe(self, make_cfg, stub_session, tmp_path):
+        cfg = make_cfg(pairs={"groups": [], "figures": []})
+        rec = _run("pairs", cfg, stub_session, tmp_path)
+        assert not stub_session.called("update_pairs")
+        assert rec.summary["recipes"] == {}
+
 
 class TestCorrect:
     def test_pipelines_and_auto(self, make_cfg, stub_session, tmp_path):

@@ -77,9 +77,10 @@ def run(ctx: StageContext, section, rec) -> None:
                 "image_type": image_type,
             }
             scripts = session.prepare_pairs_correlation(
-                plan=plan, **common, **section.options
+                plan=plan, write_plan=section.write_plan, **common, **section.options
             )
             entry["n_scripts"] = len(scripts or [])
+            _record_effective_plans(ctx, session, pz, rec)
             if section.launch:
                 launch = session.launch_pairs_correlation
                 codes = launch(
@@ -137,6 +138,26 @@ def _plan(ctx, session, section, pz, crit, image_type, rec):
     return plan
 
 
+def _record_effective_plans(ctx, session, pz, rec) -> None:
+    """Record the effective plan(s) ``prepare_pairs_correlation`` just wrote.
+
+    One artifact and one group table per file (one per image type); the
+    report shows the table as the parameters that ran.
+    """
+    from geomulticorr.correlation._correlation_plan import read_correlation_plan
+
+    for path in getattr(session, "_last_effective_plans", None) or []:
+        try:
+            document = read_correlation_plan(path)
+        except (OSError, ValueError):
+            continue
+        label = pz
+        if document.get("image_type") not in (None, "", "opt"):
+            label = f"{pz} ({document['image_type']})"
+        rec.add_artifact(f"{label}/correlation_plan_effective", path, ctx.project_root)
+        rec.summary.setdefault("effective_plans", {})[label] = _plan_groups(document)
+
+
 def _plan_groups(plan: dict) -> list[dict]:
     """Group rows of a plan for the report: key, pair count, kernel, search."""
     groups = (plan or {}).get("groups") or {}
@@ -150,6 +171,7 @@ def _plan_groups(plan: dict) -> list[dict]:
             {
                 "group": str(key),
                 "n_pairs": group.get("n_pairs"),
+                "corr_algorithm": params.get("corr_algorithm"),
                 "corr_kernel": params.get("corr_kernel"),
                 "corr_search": params.get("corr_search"),
                 "corr_seed_mode": params.get("corr_seed_mode"),

@@ -1,5 +1,86 @@
 # Changelog
 
+## [0.9.2] — 2026-12-01
+
+### Added
+- **`update_pairs` records the pairing recipe.** Every call is written to
+  `<pz>/image_correlation/pairing_recipe_<pz>[_<type>].json`, one file per pzone and image type.
+  Before, the recipe (for example PlanetScope `redundancy`, then SPOT with `append=True`, then
+  `similarity` bridges) lived only in the notebook or the kernel.
+  - Each call has its `seq`, every `update_pairs` argument as applied (`"2Y"` is stored as `730`;
+    `couples` as `[left, right]` lists), the pairs it produced (`pa_keys`, `n_pairs`), `n_added`
+    (those not already in the layer), its figure, and `similarity_run` when it used the
+    similarity trace.
+  - `append=False` rewrites the Pairs layer, so it also resets the recipe to that one call. It
+    empties the recipes of the other pzones and types too, since their pairs left the layer.
+  - New Pairs column **`pa_strategy` = `"<seq>:<strategy>"`**: the call that created each pair.
+    A pair produced again by a later `append=True` call keeps its first value. `backfill_keys`
+    adds the column as `""` to older layers.
+  - `update_pairs(save_figure=True, figure_view="network", figure_formats=("png",))` saves a
+    figure of the pairs the call produced, in `<pz>/figures/pairs/`, named like
+    `save_pairs_figure` plus `_call<seq>`.
+  - `Session.load_pairing_recipe(pz, image_type)` and `Session.pairing_recipe_path(...)` read
+    the file. `utils/_pairing_recipe.py` has `recipe_table` (one row per call) and `replay_params`
+    (the arguments of each call, ready for `update_pairs(**p)`).
+  - A write or figure failure is logged, never raised. The seven-key `_last_pairs_params` stash
+    still splats into `update_pairs`.
+  - `gmc pairs` saves each call's figure, reads the recipe back into `records/pairs.json`
+    (`summary["recipes"]`), and the report shows a "Pairing recipe" table per pzone.
+- **`load_moving_areas` accepts a list of sources** (paths, `(path, layer)` tuples, `gu.Vector`,
+  GeoDataFrames), each in its own CRS: for example a rock-glacier inventory plus urban areas.
+  They are reprojected to the session CRS and stored as one layer with an `origin` column (the file
+  name, or `<type>#<index>` for an object). New `dissolve=False` merges the features of each
+  source. In the CLI, `prepare.moving_areas.source` may be a list, and `dissolve` is a new field.
+- **`prepare_pairs_correlation` writes the effective correlation plan** (new `write_plan=True`;
+  `correlate.write_plan` in the CLI). The file is
+  `<pz>/image_correlation/correlation_plan_<name>[_<type>]_effective.json`, one per pzone and
+  image type. It records the parameters each pair actually got after `scalar → group → override`,
+  so a run started with scalar arguments alone now leaves a trace.
+  - `<name>` is the input plan's name, or `prepared` without one. The input plan is never
+    overwritten.
+  - Pairs that took no plan group are in the group `scalar`. Each pair row keeps its facts,
+    `source`, the resolved `params`, and `action` (`written`, `reused`, `skipped (complete)`).
+  - `corrparams_frame_from_plan` replays the file, because it now looks each pair's group up by
+    the `group` the plan records.
+  - A write failure is logged, never raised.
+  - The `gmc correlate` record and the report show the plan's groups as one table per pzone.
+- **Key columns in the geodatabase.** `Thumb.to_pdserie` now writes `th_key`, and
+  `Pair.to_pdserie` writes `pa_key`, `pa_left_key` and `pa_right_key` (the two thumbs' `th_key`),
+  so nothing downstream has to parse paths or the `__` key. `split_pa_key()` (in `core/pair.py`)
+  is the only parser of `pa_key`; `Pair(path)` uses it.
+- **`th_signed_angle` (Thumbs) and `pa_signed_angle` (Pairs)**: float columns, `nan` for now.
+  They are placeholders for the signed view angle, which is not looked up yet.
+- **`Session.backfill_keys(pz_name="", overwrite=False)`** fills the key columns of rows written
+  before them, from `th_path` / `pa_path`, and adds the two angle columns. It is idempotent. Old
+  `pa_key`s (without `__`) are kept as they are, with a warning: recreate those pairs with
+  `update_pairs`.
+- **`create_project(root, epsg=None, template="empty", overwrite=False)` and
+  `create_geodatabase(path, epsg=None, overwrite=False)`** (exported from `geomulticorr`).
+  - The geodatabase is built from code: every layer has zero rows and the CRS you give. Only
+    the QGIS styles are copied.
+  - `overwrite=True` keeps the old geodatabase as `GMC_geodatabase_<name>_backup-<time>.gpkg`.
+- `THUMB_LAYER_COLUMNS` / `PAIR_LAYER_COLUMNS`: the columns of the two layers in one place. A
+  schema test checks them against `to_pdserie` and both shipped templates.
+- `tools/update_gpkg_templates.py`: adds missing schema columns to the shipped templates and fixes
+  stale OGR feature counts. Re-run it after adding a column.
+
+### Changed
+- **New projects get an empty geodatabase in the session CRS by default.**
+  - Before, `open_gmc_session()` copied the "project" template: it was in EPSG:2154 and held
+    3 292 Geomorphs and 3 259 Protomap rows from a past project.
+  - The old content is still there with `template="project"` (new argument of
+    `open_gmc_session` / `Session`, and `project.template` in the CLI) or `empty_geodatabase=False`.
+  - Because the stored CRS now equals the session CRS, `insert_pzone` no longer stores the polygon
+    in EPSG:2154. That mismatch was the cause of the "502 columns" grid in UTM projects.
+- The shipped templates now carry `th_key`, `th_res`, `th_type`, `th_signed_angle`, `pa_key`,
+  `pa_left_key`, `pa_right_key`, `pa_type`, `pa_signed_angle` and `pa_strategy`. They are no longer in WAL mode,
+  and the empty one went from 19 MB to 0.4 MB.
+
+### Fixed
+- **A project created in an existing empty folder got no `.qgz`**, so the next `open_gmc_session`
+  refused it. `Session` now creates projects through `create_project` (one code path), and
+  restores a missing mapset when it opens such a project.
+
 ## [0.9.1] — 2026-11-25
 
 ### Changed

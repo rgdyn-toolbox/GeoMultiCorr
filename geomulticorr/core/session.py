@@ -81,7 +81,14 @@ import geomulticorr.core.pair as gmc_pair
 import geomulticorr.core.spine as gmc_spine
 import geomulticorr.core.thumb as gmc_thumb
 import geomulticorr.core.xzone as gmc_xzone
+import geomulticorr.core._project as gmc_project
+from geomulticorr.core._project import (  # noqa: F401  (public, re-exported)
+    create_geodatabase,
+    create_project,
+    is_conform_to_gmc_template,
+)
 import geomulticorr.stats.stats as gmc_stats
+import geomulticorr.utils._pairing_recipe as gmc_recipe
 import geomulticorr.correlation.supported_sensors as gmc_sensors
 
 from geomulticorr.core.console import (
@@ -541,39 +548,6 @@ STABLE_STATS_SYNC: dict[str, tuple[str, str, str]] = {
 }
 
 
-def is_conform_to_gmc_template(target_root_path: str | pathlib.Path) -> bool:
-    """Check GeoMultiCorr structure (both new and legacy layouts).
-
-    Checks that the target_root_path contains the two required project files:
-    GMC_mapset_{name}.qgz and GMC_geodatabase_{name}.gpkg. Accepts both the new
-    (pzone-direct) and legacy (raster_data_wrapper) layouts.
-
-    Args:
-        target_root_path (str | pathlib.Path): Path to check for GeoMultiCorr project.
-
-    Returns:
-        bool: True if both required files exist. False otherwise.
-    """
-    target_root_path = pathlib.Path(target_root_path)
-    target_name = target_root_path.name
-
-    # Check for the QGIS mapset file
-    target_map_expected_path = pathlib.Path(
-        target_root_path, f"GMC_mapset_{target_name}.qgz"
-    )
-    if not target_map_expected_path.exists():
-        return False
-
-    # Check for the geodatabase file
-    target_geodb_expected_path = pathlib.Path(
-        target_root_path, f"GMC_geodatabase_{target_name}.gpkg"
-    )
-    if not target_geodb_expected_path.exists():
-        return False
-
-    return True
-
-
 # * Works properly
 def re_searcher(string: str, pattern: str) -> str:
     """Search for a pattern in a string and return the first match.
@@ -599,7 +573,8 @@ def re_searcher(string: str, pattern: str) -> str:
 def open_gmc_session(
     target_directory_path: str | pathlib.Path,
     epsg_code: str | int | None = None,
-    empty_geodatabase: str | pathlib.Path = None,
+    empty_geodatabase: bool | str | pathlib.Path | None = None,
+    template: str | None = None,
 ) -> "Session":
     """
     Open or create a GeoMultiCorr (GMC) session at the specified directory.
@@ -612,7 +587,14 @@ def open_gmc_session(
     Args:
         target_directory_path (str | pathlib.Path): Path to the GMC project directory.
         epsg_code (str | int | None, optional): EPSG code for the project CRS. Defaults to 4326 if not provided.
-        empty_geodatabase (str | pathlib.Path, optional): Path to an empty geodatabase template to use. If None, the default template is used.
+        empty_geodatabase (bool, optional): Kept for compatibility. ``False``
+            asks for the pre-filled ``"project"`` template; anything else
+            (``None``, ``True``, a path) gives the empty one. Use ``template``.
+        template (str, optional): Geodatabase of a new project: ``"empty"``
+            (default since 0.9.x, built from code in ``epsg_code``) or
+            ``"project"`` (adds the Geomorphs/Protomap rows of a past project;
+            kept for compatibility). Ignored when the project exists. See
+            :func:`~geomulticorr.core._project.create_project`.
 
     Returns:
         Session: An initialized Session object for the GMC project.
@@ -628,7 +610,229 @@ def open_gmc_session(
     if not isinstance(target_directory_path, pathlib.Path):
         target_directory_path = pathlib.Path(target_directory_path)
     # END if
-    return Session(target_directory_path, epsg_code, empty_geodatabase)
+    return Session(target_directory_path, epsg_code, empty_geodatabase, template)
+
+
+def _effective_plan_row(pair, group: str, source: str, params: dict, rec: dict) -> dict:
+    """One pair of the effective correlation plan: its facts and what it got.
+
+    Read from the ``Pair`` already built by ``get_pairs``; works on stubs that
+    lack a thumb attribute (resolution ``nan``, sensor ``""``). ``action`` is
+    what ``prepare_pairs_correlation`` did with the pair's script.
+    """
+    left = getattr(pair, "pa_left", None)
+    right = getattr(pair, "pa_right", None)
+    script = str(rec.get("script", ""))
+    action = script if script in ("reused", "skipped (complete)") else "written"
+    try:
+        resolution = float(getattr(left, "th_res", float("nan")))
+    except (TypeError, ValueError):
+        resolution = float("nan")
+    return {
+        "pa_key": pair.pa_key,
+        "pz": str(getattr(pair, "pa_pz_name", "") or ""),
+        "dt_days": int(getattr(pair, "pa_dt_days", 0) or 0),
+        "resolution_m": resolution,
+        "sensor_i": str(getattr(left, "th_sensor", "") or ""),
+        "sensor_j": str(getattr(right, "th_sensor", "") or ""),
+        "group": group,
+        "source": source,
+        "params": dict(params),
+        "action": action,
+    }
+
+
+def _write_effective_plans(
+    session,
+    inputs: list[tuple],
+    *,
+    name: str | None,
+    scalars: dict,
+    plan_document: dict,
+    overrides: dict,
+) -> list[pathlib.Path]:
+    """Write one effective correlation plan per (pzone, image type).
+
+    *inputs* holds ``(pair, group, source, params, rec)`` per pair, as
+    ``prepare_pairs_correlation`` resolved them. Module-level, like
+    ``_correct_one_pair``: the tests drive ``prepare_pairs_correlation`` with
+    a stub session that carries the method and nothing else.
+
+    **Never raises**: a trace must not cost a prepared correlation run (the
+    rule of every GMC trace). Any failure, including a session that cannot
+    resolve ``pz_dir``, is logged and that file is skipped.
+
+    :returns: The paths written.
+    """
+    from geomulticorr.correlation._correlation_plan import (
+        PREPARED_PLAN_NAME,
+        build_effective_plan,
+        effective_plan_path,
+        write_correlation_plan,
+    )
+
+    plan_name = name or PREPARED_PLAN_NAME
+    by_key: dict[tuple[str, str], list[dict]] = {}
+    written: list[pathlib.Path] = []
+    try:
+        for pair, group, source, params, rec in inputs:
+            key = (
+                str(getattr(pair, "pa_pz_name", "") or ""),
+                str(getattr(pair, "pa_type", IMAGE_TYPE_OPTICAL) or IMAGE_TYPE_OPTICAL),
+            )
+            row = _effective_plan_row(pair, group, source, params, rec)
+            by_key.setdefault(key, []).append(row)
+    except Exception as exc:  # noqa: BLE001 — a trace never aborts a run
+        logger.warning(f"Effective correlation plan not written: {exc}")
+        return written
+
+    for (pz, pa_type), rows in by_key.items():
+        if not pz:
+            logger.info(
+                "Pairs without a pzone: effective correlation plan not written."
+            )
+            continue
+        try:
+            document = build_effective_plan(
+                name=plan_name,
+                pzone=pz,
+                image_type=pa_type,
+                scalars=scalars,
+                pairs=rows,
+                plan_document=plan_document,
+                overrides=overrides,
+            )
+            directory = session.pz_dir(pz, PZ_KIND_IMAGE_CORRELATION)
+            path = write_correlation_plan(
+                effective_plan_path(directory, plan_name, pa_type), document
+            )
+        except Exception as exc:  # noqa: BLE001 — a trace never aborts a run
+            logger.warning(
+                f"Effective correlation plan for {pz} ({pa_type}) not written: {exc}"
+            )
+            continue
+        if path is not None:
+            written.append(path)
+    return written
+
+
+def _couples_as_lists(couples) -> list[list[str]] | None:
+    """``update_pairs(couples=)`` as JSON-ready ``[[left, right], ...]``."""
+    if couples is None:
+        return None
+    if isinstance(couples, pd.DataFrame):
+        couples = zip(couples["left_key"], couples["right_key"])
+    return [[str(a), str(b)] for a, b in couples]
+
+
+def _similarity_run_of(session, pz: str, image_type: str) -> str | None:
+    """``params_hash`` of the latest similarity run (the one a call used)."""
+    from geomulticorr.similarity.trace import read_trace
+
+    try:
+        runs = read_trace(session._similarity_trace_path(pz, image_type))["runs"]
+        return max(runs, key=lambda h: runs[h].get("seq", 0)) if runs else None
+    except Exception:  # noqa: BLE001 — informative only
+        return None
+
+
+def _save_recipe_figure(session, frame, pz: str, params: dict, seq: int, figure):
+    """Figure of the pairs one call produced; path relative to the project root."""
+    from geomulticorr.utils._pairs_export import pairs_figure_stem
+    from geomulticorr.utils._pairs_frame import pairs_frame_from_overview
+
+    stem_keys = (
+        "strategy",
+        "max_step",
+        "max_dt_days",
+        "min_dt_days",
+        "sensor_filter",
+        "image_type",
+    )
+    stem = pairs_figure_stem(
+        figure["view"], pz_name=pz, **{k: params[k] for k in stem_keys}
+    )
+    written = session.save_pairs_figure(
+        figure["view"],
+        frame=pairs_frame_from_overview(frame),
+        formats=figure["formats"],
+        stem=f"{stem}_call{seq}",
+    )
+    if not written:
+        return None
+    path = written.get("png") or next(iter(written.values()))
+    try:
+        return pathlib.Path(path).relative_to(session.path_root).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _record_pairing_call(
+    session, pz, doc, seq, new_pairs, params, before, figure
+) -> pathlib.Path | None:
+    """Add one ``update_pairs`` call to the recipe of *pz*. Never raises."""
+    path = None
+    try:
+        if len(new_pairs) and "pa_pz_name" in new_pairs.columns:
+            mine = new_pairs[new_pairs["pa_pz_name"].astype(str) == pz]
+        else:
+            mine = new_pairs.iloc[0:0]
+        keys = (
+            [pathlib.Path(str(p)).name for p in mine["pa_path"]]
+            if "pa_path" in mine.columns
+            else []
+        )
+        fig_path = None
+        if figure is not None and keys:
+            # save_pairs_figure closes its matplotlib figure in a finally.
+            try:
+                fig_path = _save_recipe_figure(session, mine, pz, params, seq, figure)
+            except Exception as exc:  # noqa: BLE001 — a figure never aborts
+                logger.warning(f"Pairing figure for {pz} (call {seq}) not saved: {exc}")
+        extra = {}
+        if params["strategy"] == "similarity" or params["min_similarity"] is not None:
+            extra["similarity_run"] = _similarity_run_of(
+                session, pz, params["image_type"]
+            )
+        doc = gmc_recipe.add_call(
+            doc,
+            seq=seq,
+            params=params,
+            pa_keys=keys,
+            n_added=sum(k not in before for k in keys),
+            figure=fig_path,
+            extra=extra,
+        )
+        path = gmc_recipe.write_recipe(
+            session.pairing_recipe_path(pz, params["image_type"]), doc
+        )
+        if path is None:
+            raise OSError("write failed")
+    except Exception as exc:  # noqa: BLE001 — a trace never aborts a run
+        logger.warning(f"Pairing recipe of {pz} not written: {exc}")
+        return None
+    logger.info(f"Pairing recipe of {pz}: call {seq} recorded in {path.name}")
+    return path
+
+
+def _reset_other_recipes(session, kept: set[tuple[str, str]]) -> None:
+    """``append=False`` rewrote the layer: empty every other recipe on disk."""
+    for pz in list(getattr(session, "pz_names", []) or []):
+        for t in IMAGE_TYPES:
+            if (pz, t) in kept:
+                continue
+            try:
+                path = session.pairing_recipe_path(pz, t)
+                if not path.exists():
+                    continue
+                doc = gmc_recipe.reset_recipe(session.load_pairing_recipe(pz, t))
+                if gmc_recipe.write_recipe(path, doc) is not None:
+                    logger.info(
+                        f"Pairing recipe {path.name} reset: update_pairs(append=False) "
+                        f"rewrote the Pairs layer without its pairs"
+                    )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(f"Pairing recipe of {pz} ({t}) not reset: {exc}")
 
 
 class Session:
@@ -641,13 +845,22 @@ class Session:
         self,
         target_root_path: str | pathlib.Path,
         epsg_code: str | int | None = None,
-        empty_geodatabase: bool | str | pathlib.Path = None,
+        empty_geodatabase: bool | str | pathlib.Path | None = None,
+        template: str | None = None,
     ):
         """Initialize a new Session.
+
+        A missing or empty folder is made a new project by
+        :func:`~geomulticorr.core._project.create_project`, its geodatabase in
+        ``epsg_code``. A project whose ``.qgz`` was lost (old creation bug)
+        gets it back.
 
         Args:
             target_root_path (str | pathlib.Path): The root path for the target data.
             epsg_code (str | int | None, optional): The EPSG code for the target data. Defaults to None.
+            empty_geodatabase (bool, optional): See :func:`open_gmc_session`.
+            template (str, optional): ``"empty"`` (default) or ``"project"``;
+                see :func:`open_gmc_session`.
 
         Raises:
             FileNotFoundError: If the target root path does not exist.
@@ -666,84 +879,22 @@ class Session:
             msg = f"Invalid path: {target_root_path}"
             logger.folder(msg)
             raise FileNotFoundError(msg)
-        # Check if the target root path exists and is conform to GMC template, if not create the GMC structure
-        if target_root_path.exists():
-            if not any(target_root_path.iterdir()):
-                # Folder exists and is empty: create GMC structure
-                project_name = target_root_path.name
-                logger.launch(f"New GMC project: '{project_name}'")
-                logger.success(f"Creating new GMC structure in: {target_root_path}")
-
-                if empty_geodatabase:
-                    # Copy GMC-geodatabase template
-                    logger.file(f"Empty geodatabase template created")
-                    raw_gdb_path = (
-                        project_template_location / "GMC_geodatabase_empty.gpkg"
-                    )
-                    shutil.copy(raw_gdb_path, target_root_path)
-                    new_gdb = target_root_path / "GMC_geodatabase_empty.gpkg"
-                    new_gdb.rename(
-                        target_root_path / f"GMC_geodatabase_{project_name}.gpkg"
-                    )
-                else:
-                    logger.file(
-                        f"Default GMC-geodatabase template copied into {target_root_path}"
-                    )
-                    raw_gdb_path = (
-                        project_template_location / "GMC_geodatabase_project.gpkg"
-                    )
-                    shutil.copy(raw_gdb_path, target_root_path)
-                    new_gdb = target_root_path / "GMC_geodatabase_project.gpkg"
-                    new_gdb.rename(
-                        target_root_path / f"GMC_geodatabase_{project_name}.gpkg"
-                    )
-
-                logger.info(f"Setting GMC folder structure")
-            elif is_conform_to_gmc_template(target_root_path):
-                logger.success("GMC project structure found")
-                pass
-            else:
-                msg = f"Something else exists at {target_root_path}. Please clean it or choose another path."
-                raise ValueError(msg)
+        if template is None:
+            # empty_geodatabase=False is the only way the old API asked for the
+            # pre-filled template explicitly; None (the default) now means empty.
+            template = "project" if empty_geodatabase is False else "empty"
+        if is_conform_to_gmc_template(target_root_path):
+            logger.success("GMC project structure found")
+        elif gmc_project.restore_missing_mapset(target_root_path):
+            logger.success("GMC project structure found")
         else:
-            # Folder does not exist: create and initialize GMC structure
-            project_name = target_root_path.name
-            logger.success(f"New GMC project: '{project_name}'")
-            target_root_path.mkdir(parents=True)
-            logger.success(f"Creating new GMC structure in: {target_root_path}")
-
-            if empty_geodatabase:
-                # Copy GMC-geodatabase template
-                logger.file(f"Empty geodatabase template created")
-                raw_gdb_path = project_template_location / "GMC_geodatabase_empty.gpkg"
-                shutil.copy(raw_gdb_path, target_root_path)
-                new_gdb = target_root_path / "GMC_geodatabase_empty.gpkg"
-                new_gdb.rename(
-                    target_root_path / f"GMC_geodatabase_{project_name}.gpkg"
-                )
-            else:
-                logger.file(
-                    f"Default GMC-geodatabase template copied into {target_root_path}"
-                )
-                raw_gdb_path = (
-                    project_template_location / "GMC_geodatabase_project.gpkg"
-                )
-                shutil.copy(raw_gdb_path, target_root_path)
-                new_gdb = target_root_path / "GMC_geodatabase_project.gpkg"
-                new_gdb.rename(
-                    target_root_path / f"GMC_geodatabase_{project_name}.gpkg"
-                )
-
-            # Copy GMC-Mapset template
-            logger.file(
-                f"Making a copy of 'GMC-QGIS-Mapset' template into {target_root_path}"
+            # Missing or empty folder: create the project. Anything else raises
+            # ValueError ("Something else exists at ...").
+            logger.launch(f"New GMC project: '{target_root_path.name}'")
+            gmc_project.create_project(
+                target_root_path, epsg=epsg_code, template=template
             )
-            raw_mapset_path = project_template_location / "GMC_mapset_project.qgz"
-            shutil.copy(raw_mapset_path, target_root_path)
-            new_mapset = target_root_path / "GMC_mapset_project.qgz"
-            new_mapset.rename(target_root_path / f"GMC_mapset_{project_name}.qgz")
-
-            logger.success(f"Setting GMC folder structure")
+            logger.success(f"GMC project created in: {target_root_path}")
         # END if
 
         # Load project data into the current session — runs for all code paths
@@ -1599,6 +1750,7 @@ class Session:
         buffer: float | None = None,
         clip: bool = True,
         overwrite: bool = False,
+        dissolve: bool = False,
     ) -> pathlib.Path:
         """Import moving-area polygons, place them on the pzone grid, and store them.
 
@@ -1616,13 +1768,31 @@ class Session:
         Args:
             pz_name: Processing-zone name.
             source: Polygons as a path, :class:`geoutils.Vector`, or
-                :class:`geopandas.GeoDataFrame`.
-            layer: Layer name, for multi-layer GeoPackages.
+                :class:`geopandas.GeoDataFrame` — or a **list** of those, e.g.
+                a rock-glacier inventory plus urban areas, each in its own
+                CRS. A list item may be ``(path, layer)`` to pick the layer
+                of that file::
+
+                    session.load_moving_areas(
+                        "PasDeLours",
+                        [("inventory.gpkg", "rock_glaciers"), "urban.shp"],
+                    )
+
+                Each source is reprojected to the session CRS, then all are
+                concatenated. Their attribute columns are kept (missing ones
+                are empty), plus an ``origin`` column: the file name, or
+                ``"<type>#<index>"`` for an in-memory object.
+            layer: Layer name, for multi-layer GeoPackages. With a list, it
+                applies to the items given without their own layer.
             buffer: Optional buffer in CRS units (metres) applied after
                 reprojection — widens the exclusion around each feature.
             clip: Cut geometries at the grid boundary. ``False`` keeps whole
                 features that merely intersect it.
             overwrite: Replace an existing file.
+            dissolve: Merge the features of each source into one
+                (multi)polygon, keeping one row per ``origin``. Overlaps
+                between sources are left as they are: the corrections only
+                need the union, which the mask computes.
 
         Returns:
             pathlib.Path: Path to the written GeoPackage.
@@ -1638,7 +1808,9 @@ class Session:
             logger.info(f"Moving areas already exist: {out_path} (overwrite=False)")
             return out_path
 
-        vec = self._normalize_vector_source(source, layer=layer)
+        vec = self._moving_area_sources(source, layer)
+        if dissolve:
+            vec = gu.Vector(vec.ds.dissolve(by="origin", as_index=False))
         n_input = len(vec.ds)
 
         if buffer:
@@ -1657,11 +1829,54 @@ class Session:
         layer_name = f"{pz_name}_moving-areas"
         vec.ds.to_file(str(out_path), layer=layer_name, driver="GPKG")
 
+        origins = vec.ds["origin"].unique()
         logger.success(
             f"Moving areas for '{pz_name}': {len(vec.ds)}/{n_input} features "
-            f"(EPSG:{self.epsg}) → {out_path}"
+            f"from {len(origins)} source(s) (EPSG:{self.epsg}) → {out_path}"
         )
         return out_path
+
+    def _moving_area_sources(self, source, layer: str | None = None) -> gu.Vector:
+        """One session-CRS vector from one source or a list, with an ``origin`` column."""
+
+        def _is_layer_pair(item) -> bool:
+            return (
+                isinstance(item, tuple)
+                and len(item) == 2
+                and isinstance(item[0], (str, pathlib.Path))
+                and (item[1] is None or isinstance(item[1], str))
+            )
+
+        items = (
+            list(source)
+            if isinstance(source, list)
+            or (isinstance(source, tuple) and not _is_layer_pair(source))
+            else [source]
+        )
+        if not items:
+            raise ValueError("load_moving_areas: the source list is empty")
+        frames = []
+        for i, item in enumerate(items):
+            item_layer = layer
+            if _is_layer_pair(item):
+                item, item_layer = item
+            vec = self._normalize_vector_source(item, layer=item_layer)
+            if isinstance(item, (str, pathlib.Path)):
+                origin = pathlib.Path(item).name
+                if item_layer:
+                    origin = f"{origin}:{item_layer}"
+            else:
+                origin = f"{type(item).__name__}#{i}"
+            gdf = vec.ds
+            if gdf.geometry.name != "geometry":  # e.g. "geom" from PostGIS
+                gdf = gdf.rename_geometry("geometry")
+            frames.append(gdf.assign(origin=origin))
+        if len(frames) == 1:
+            return gu.Vector(frames[0])
+        merged = pd.concat(frames, ignore_index=True)
+        return gu.Vector(
+            gpd.GeoDataFrame(merged, geometry="geometry", crs=frames[0].crs)
+        )
 
     def get_moving_areas(self, pz_name: str) -> gu.Vector:
         """Load a pzone's moving-area polygons.
@@ -3437,6 +3652,104 @@ class Session:
             logger.warning(f"{n_failed} thumb(s) had an unreadable resolution.")
         return thumbs
 
+    def backfill_keys(self, pz_name: str = "", overwrite: bool = False) -> dict:
+        """Write the key columns into Thumbs and Pairs rows that lack them.
+
+        ``th_key`` (Thumbs) and ``pa_key`` / ``pa_left_key`` / ``pa_right_key``
+        (Pairs) are emitted by ``to_pdserie`` since 0.7; rows written before
+        keep an empty cell, because :meth:`update_thumbs` keeps old rows in full
+        and ``update_pairs(append=True)`` keeps old pair rows. This one-shot pass
+        fills them from the stored paths, which hold the keys by construction:
+        ``th_key = Path(th_path).stem`` and ``pa_key = Path(pa_path).name``.
+        The two thumb keys come from :func:`~geomulticorr.core.pair.split_pa_key`.
+
+        The ``th_signed_angle`` / ``pa_signed_angle`` columns are added as
+        ``nan`` when missing (their value is not looked up yet), and
+        ``pa_strategy`` as ``""`` (the call that made those pairs is unknown).
+
+        Pair keys of the old format (``-`` between date and sensor, no ``__``)
+        are written as they are, with empty ``pa_left_key`` / ``pa_right_key``,
+        and one warning: ``Pair(path)`` cannot read them, so those pairs need
+        :meth:`update_pairs`.
+
+        Idempotent: a second run changes nothing.
+
+        :param pz_name: Restrict to one pzone; ``""`` for all.
+        :param overwrite: Recompute cells that already hold a value.
+        :returns: ``{"thumbs": n_filled, "pairs": n_filled, "old_format": n}``.
+        """
+
+        def _todo(gdf, col, pz_col):
+            if col not in gdf.columns:
+                gdf[col] = None
+            sel = (
+                gdf[pz_col] == pz_name if pz_name else pd.Series(True, index=gdf.index)
+            )
+            if not overwrite:
+                empty = gdf[col].isna() | (gdf[col].astype(str) == "")
+                sel &= empty
+            return sel
+
+        counts = {"thumbs": 0, "pairs": 0, "old_format": 0}
+
+        thumbs = self._thumbs
+        if thumbs is not None and len(thumbs):
+            thumbs = thumbs.copy()
+            sel = _todo(thumbs, "th_key", "th_pz_name")
+            thumbs.loc[sel, "th_key"] = [
+                pathlib.Path(str(p)).stem for p in thumbs.loc[sel, "th_path"]
+            ]
+            added = "th_signed_angle" not in thumbs.columns
+            if added:
+                thumbs["th_signed_angle"] = float("nan")
+            counts["thumbs"] = int(sel.sum())
+            if counts["thumbs"] or added:
+                thumbs.to_file(self.path_geodb, layer="Thumbs")
+                self._thumbs = thumbs
+
+        pairs = self._pairs
+        if pairs is not None and len(pairs):
+            pairs = pairs.copy()
+            sel = _todo(pairs, "pa_key", "pa_pz_name")
+            keys = [pathlib.Path(str(p)).name for p in pairs.loc[sel, "pa_path"]]
+            pairs.loc[sel, "pa_key"] = keys
+            for col in ("pa_left_key", "pa_right_key"):
+                if col not in pairs.columns:
+                    pairs[col] = None
+            # The thumb keys follow pa_key: fill them wherever they are empty
+            # (or everywhere selected with overwrite), from the key now stored.
+            side_sel = _todo(pairs, "pa_left_key", "pa_pz_name") | sel
+            split = [gmc_pair.split_pa_key(k) for k in pairs.loc[side_sel, "pa_key"]]
+            pairs.loc[side_sel, "pa_left_key"] = [s[0] if s else "" for s in split]
+            pairs.loc[side_sel, "pa_right_key"] = [s[1] if s else "" for s in split]
+            counts["old_format"] = sum(s is None for s in split)
+            # Old-format keys stay "" and are found again on the next run:
+            # only a real value is a change worth rewriting the layer for.
+            n_sides = len(split) - counts["old_format"]
+            added = "pa_signed_angle" not in pairs.columns
+            if added:
+                pairs["pa_signed_angle"] = float("nan")
+            if "pa_strategy" not in pairs.columns:
+                # The recipe of those pairs is unknown: "" (never a guess).
+                pairs["pa_strategy"] = ""
+                added = True
+            counts["pairs"] = int(sel.sum())
+            if counts["pairs"] or n_sides or added:
+                pairs.to_file(self.path_geodb, layer="Pairs")
+                self._pairs = pairs
+
+        if counts["old_format"]:
+            logger.warning(
+                f"backfill_keys: {counts['old_format']} pair key(s) use the old format "
+                f"(no '__' between the thumbs); Pair(path) cannot read them, recreate "
+                f"those pairs with update_pairs"
+            )
+        logger.success(
+            f"backfill_keys: th_key on {counts['thumbs']} thumb(s), pa_key on "
+            f"{counts['pairs']} pair(s)."
+        )
+        return counts
+
     def sync_pairs_stats(
         self,
         metric_map: dict,
@@ -3623,6 +3936,9 @@ class Session:
         cross_sensor_only: bool = False,
         both_directions: bool = True,
         couples=None,
+        save_figure: bool = False,
+        figure_view: str = "network",
+        figure_formats: str | Sequence[str] = ("png",),
     ) -> gpd.GeoDataFrame:
         """Build pairs and persist them to the geodatabase — the one pairing entry point.
 
@@ -3687,6 +4003,22 @@ class Session:
             couples: ``"manual"`` only — ``(left_key, right_key)`` tuples of
                 thumb file stems, or a frame with ``left_key`` / ``right_key``
                 (a similarity frame or a selection works as is).
+            save_figure: Also save a *figure_view* figure of the pairs this
+                call produced, in ``<pz>/figures/pairs/`` (one per pzone), named
+                like :meth:`save_pairs_figure` names it plus ``_call<seq>``. A
+                failure is logged, never raised.
+            figure_view: View of that figure (see :meth:`save_pairs_figure`).
+            figure_formats: Formats of that figure.
+
+        Every call is recorded in the **pairing recipe** of each pzone it
+        targets, ``<pz>/image_correlation/pairing_recipe_<pz>[_<type>].json``
+        (see :mod:`geomulticorr.utils._pairing_recipe` and
+        :meth:`load_pairing_recipe`): its arguments, the pairs it produced and
+        the figure. ``append=False`` rewrites the Pairs layer, so it also
+        resets the recipe(s) to this one call. Each new pair stores
+        ``pa_strategy = "<seq>:<strategy>"``, the call that created it; a pair
+        produced again by a later ``append=True`` call keeps its first value.
+        A recipe that cannot be written is logged, never raised.
 
         Returns:
             GeoDataFrame of all pairs written to the ``Pairs`` layer.
@@ -3709,14 +4041,35 @@ class Session:
                 f"for {strategy!r} use min_similarity to filter by similarity"
             )
 
+        recipe_params = dict(
+            strategy=strategy,
+            max_step=max_step,
+            max_dt_days=max_dt_days,
+            min_dt_days=min_dt_days,
+            sensor_filter=sensor_filter,
+            pz_name=pz_name,
+            append=append,
+            image_type=image_type,
+            min_similarity=min_similarity,
+            similarity_metric=similarity_metric,
+            per_image=per_image,
+            cross_sensor_only=cross_sensor_only,
+            both_directions=both_directions,
+            couples=_couples_as_lists(couples),
+        )
+        figure = dict(view=figure_view, formats=figure_formats) if save_figure else None
+
         if strategy == "manual":
             if couples is None:
                 raise ValueError("strategy='manual' needs couples=[(left, right), ...]")
             new_pairs = self._pairs_from_couples(couples, image_type, both_directions)
-            return self._write_pairs_layer(new_pairs, append)
+            pzones = list(dict.fromkeys(new_pairs["pa_pz_name"].astype(str)))
+            return self._commit_pairs(new_pairs, pzones, recipe_params, figure)
 
         updated_frames = []
+        pzones = []
         for pz in self.get_pzones(pz_name):
+            pzones.append(pz.pz_name)
             logger.info(f"Updating pairs for PZone: '{pz.pz_name}' ({strategy})")
             if strategy == "similarity":
                 pairs_gdf = self._similarity_strategy_pairs(
@@ -3759,7 +4112,75 @@ class Session:
         else:
             new_pairs = gpd.GeoDataFrame(geometry=[], crs=self.epsg)
 
-        return self._write_pairs_layer(new_pairs, append)
+        return self._commit_pairs(new_pairs, pzones, recipe_params, figure)
+
+    # ── Pairing recipe (TO_DO 04 #31) ───────────────────────────────────────
+
+    def pairing_recipe_path(
+        self, pz_name: str, image_type: str = IMAGE_TYPE_OPTICAL
+    ) -> pathlib.Path:
+        """``<pz>/image_correlation/pairing_recipe_<pz>[_<type>].json``.
+
+        The type suffix is omitted for ``"opt"``. Layout:
+        :mod:`geomulticorr.utils._pairing_recipe`.
+        """
+        t = normalise_image_type(image_type)
+        return self.pz_dir(pz_name, PZ_KIND_IMAGE_CORRELATION) / (
+            gmc_recipe.recipe_filename(pz_name, t)
+        )
+
+    def load_pairing_recipe(
+        self, pz_name: str, image_type: str = IMAGE_TYPE_OPTICAL
+    ) -> dict:
+        """The pairing recipe of one pzone and type: every ``update_pairs`` call.
+
+        ``doc["calls"]`` holds, per call, its ``seq``, ``strategy``,
+        ``params`` (every ``update_pairs`` argument, resolved: ``"2Y"`` is
+        stored as ``730``), ``pa_keys``, ``n_pairs``, ``n_added`` and
+        ``figure``. :func:`geomulticorr.utils._pairing_recipe.recipe_table`
+        turns it into one row per call. An absent file gives a recipe with no
+        call; an unreadable one too, with a warning.
+        """
+        t = normalise_image_type(image_type)
+        path = self.pairing_recipe_path(pz_name, t)
+        if not path.exists():
+            return gmc_recipe.empty_recipe(pz_name, t)
+        try:
+            return gmc_recipe.read_recipe(path)
+        except (OSError, ValueError) as exc:
+            logger.warning(f"Pairing recipe {path} is unreadable ({exc}); ignored")
+            return gmc_recipe.empty_recipe(pz_name, t)
+
+    def _commit_pairs(
+        self,
+        new_pairs: gpd.GeoDataFrame,
+        pzones: list[str],
+        params: dict,
+        figure: dict | None,
+    ) -> gpd.GeoDataFrame:
+        """Tag *new_pairs* with ``pa_strategy``, write the layer, then the recipes."""
+        append, image_type = params["append"], params["image_type"]
+        recipes = {}
+        for pz in pzones:
+            doc = self.load_pairing_recipe(pz, image_type)
+            seq = gmc_recipe.next_seq(doc, append)
+            recipes[pz] = (doc, seq)
+            if len(new_pairs) and "pa_pz_name" in new_pairs.columns:
+                sel = new_pairs["pa_pz_name"].astype(str) == pz
+                new_pairs.loc[sel, "pa_strategy"] = gmc_recipe.strategy_tag(
+                    seq, params["strategy"]
+                )
+        before = (
+            {pathlib.Path(str(p)).name for p in self._pairs["pa_path"]}
+            if append and self._pairs is not None and not self._pairs.empty
+            else set()
+        )
+        updated = self._write_pairs_layer(new_pairs, append)
+        for pz, (doc, seq) in recipes.items():
+            _record_pairing_call(self, pz, doc, seq, new_pairs, params, before, figure)
+        if not append:
+            _reset_other_recipes(self, {(pz, image_type) for pz in pzones})
+        return updated
 
     def _similarity_strategy_pairs(
         self,
@@ -3915,6 +4336,9 @@ class Session:
             combined = combined.drop_duplicates(subset=["pa_path"]).reset_index(
                 drop=True
             )
+            if "pa_strategy" in combined.columns:
+                # Rows written before the column existed: unknown recipe.
+                combined["pa_strategy"] = combined["pa_strategy"].fillna("")
             updated = gpd.GeoDataFrame(combined, geometry="geometry", crs=self.epsg)
         else:
             updated = new_pairs
@@ -7548,6 +7972,7 @@ class Session:
         nodata_value: float | None = None,
         individual_normalization: bool | None = None,
         pre_normalization: bool | None = None,
+        write_plan: bool = True,
     ) -> list[pathlib.Path]:
         """Prepare the output directory and bash script for each pair.
 
@@ -7595,6 +8020,14 @@ class Session:
                 ``0`` for hillshades and ``-9999`` for slope/DEM, with
                 individual normalisation, for elevation types. Explicit values
                 win for every pair.
+            write_plan: Write the **effective** plan, i.e. the parameters each
+                pair actually got, to
+                ``<pz>/image_correlation/correlation_plan_<name>[_<type>]_effective.json``,
+                one per pzone and image type (:func:`~geomulticorr.correlation._correlation_plan.effective_plan_path`).
+                ``<name>`` is the input plan's name, or ``"prepared"`` without
+                one; the input plan itself is never overwritten. Pairs left out
+                as complete are listed with ``action="skipped (complete)"``. A
+                write failure is logged, never raised.
 
         Returns:
             List of paths to the generated bash scripts.
@@ -7606,6 +8039,10 @@ class Session:
             resolve_pair_params,
         )
 
+        # The effective plans this call wrote, for callers that report them
+        # (the CLI stage). Reset first, so an early return never leaves the
+        # previous call's files behind.
+        self._last_effective_plans = []
         asp = ASP(session=self, asp_bin_dir=asp_bin_dir)
         pairs = self.get_pairs(criterias, image_type=image_type)
 
@@ -7669,6 +8106,9 @@ class Session:
 
         summary_rows: list[dict] = []
         bash_scripts: list[pathlib.Path] = []
+        #: What each pair resolved to, for the effective plan. ``rec`` is kept
+        #: by reference: its "script" entry (the action) is set further down.
+        effective_inputs: list[tuple] = []
 
         pair_name = _RichText("", style="cyan")
         progress = Progress(
@@ -7716,6 +8156,7 @@ class Session:
                 input_params = _corr_input_params(
                     getattr(pair, "pa_type", IMAGE_TYPE_OPTICAL), explicit_input
                 )
+                effective_inputs.append((pair, group, source, effective, rec))
 
                 if all(pair.check_corr_outputs().values()) and not overwrite:
                     rec["script"] = "skipped (complete)"
@@ -7800,6 +8241,15 @@ class Session:
 
         print_prepare_correlation_summary(summary_rows, print_summary=print_summary)
 
+        if write_plan:
+            self._last_effective_plans = _write_effective_plans(
+                self,
+                effective_inputs,
+                name=str(plan_document.get("name") or "") or None,
+                scalars=scalar_params,
+                plan_document=plan_document,
+                overrides=plan_overrides,
+            )
         return bash_scripts
 
     @gmc_profile("gmc.session.launch_pairs_correlation")

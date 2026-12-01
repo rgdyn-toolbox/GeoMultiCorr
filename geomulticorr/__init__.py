@@ -37,6 +37,7 @@ if not os.path.basename(sys.argv[0] if sys.argv else "").startswith("gmc"):
     print(f"geomulticorr {__version__}")
 
 from geomulticorr.core.session import open_gmc_session
+from geomulticorr.core._project import create_project, create_geodatabase
 from geomulticorr.inversion import TIOInversion
 from geomulticorr.corrections import (
     CorrectionPipeline,

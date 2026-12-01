@@ -91,6 +91,22 @@ class TestPrepare:
         assert rec.artifacts["Alpha/reference_dem"] == "Alpha/build_reference_dem.tif"
         assert rec.summary["created"] == ["Beta"]
 
+    def test_moving_areas_source_list(self, make_cfg, stub_session, tmp_path):
+        """TO_DO 04 #16: several files merged in one load_moving_areas call."""
+        _recorder(stub_session, "load_moving_areas", stub_session.root / "m.gpkg")
+        cfg = make_cfg(
+            prepare={
+                "moving_areas": {
+                    "source": ["/rg.gpkg", "/urban.shp"],
+                    "dissolve": True,
+                }
+            }
+        )
+        _run("prepare", cfg, stub_session, tmp_path)
+        (call,) = stub_session.called("load_moving_areas")
+        assert call["args"][1] == [pathlib.Path("/rg.gpkg"), pathlib.Path("/urban.shp")]
+        assert call["dissolve"] is True
+
     def test_unknown_pz_name(self, make_cfg, stub_session, tmp_path):
         cfg = make_cfg(prepare={"reference_grid": {"resolution": 3, "pz_name": "Nope"}})
         with pytest.raises(ValueError, match="Nope"):
