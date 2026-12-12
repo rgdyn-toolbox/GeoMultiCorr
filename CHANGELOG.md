@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `BatchProgress` can draw its live bar with `tqdm` instead of `rich`: pass `backend="tqdm"`,
+  call `set_progress_backend("tqdm")` or set `GMC_PROGRESS_BACKEND=tqdm`. `rich` stays the default.
+
 ## [0.9.2] — 2026-12-01
 
 ### Added
