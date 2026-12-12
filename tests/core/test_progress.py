@@ -46,18 +46,24 @@ printing from inside the block goes into the console's buffer, not the terminal.
 
 import io
 import logging
+import subprocess
 import sys
+import types
 
 import pytest
 from rich.console import Console, Group
 from rich.progress import Progress
 from rich.text import Text
 
+import geomulticorr.core.console.progress as progress_mod
 from geomulticorr._logging import logger
 from geomulticorr.core.console.progress import (
+    PROGRESS_BACKENDS,
     BatchProgress,
     _fmt_duration,
     _live_capable,
+    get_progress_backend,
+    set_progress_backend,
 )
 
 
@@ -429,3 +435,217 @@ class TestFormatDuration:
 
 
 # END class
+
+
+# -------------------------------------------------------------- #
+# TEST GROUP 6: backend selection and the tqdm renderer
+# -------------------------------------------------------------- #
+@pytest.fixture
+def restore_backend():
+    saved = get_progress_backend()
+    try:
+        yield
+    finally:
+        set_progress_backend(saved)
+
+
+class _FakeNotebookBar:
+    """Records what BatchProgress asks of a ``tqdm.notebook`` bar."""
+
+    instances: list = []
+
+    def __init__(self, total=None, **kwargs):
+        self.total = total
+        self.kwargs = kwargs
+        self.n = 0
+        self.desc = ""
+        self.closed = False
+        _FakeNotebookBar.instances.append(self)
+
+    def set_description_str(self, desc, refresh=True):
+        self.desc = desc
+
+    def update(self, n=1):
+        self.n += n
+
+    def close(self):
+        self.closed = True
+
+
+class TestBackendSelection:
+    def test_default_is_rich(self):
+        assert get_progress_backend() == "rich"
+        assert BatchProgress(3).backend == "rich"
+
+    # END def
+
+    def test_backends_listed(self):
+        assert PROGRESS_BACKENDS == ("rich", "tqdm")
+
+    # END def
+
+    def test_unknown_backend_raises(self):
+        with pytest.raises(ValueError, match="alive"):
+            BatchProgress(3, backend="alive")
+
+    # END def
+
+    def test_set_progress_backend_changes_the_default(self, restore_backend):
+        set_progress_backend("tqdm")
+        assert BatchProgress(3).backend == "tqdm"
+        assert BatchProgress(3, backend="rich").backend == "rich", "explicit wins"
+
+    # END def
+
+    def test_set_progress_backend_rejects_unknown(self, restore_backend):
+        with pytest.raises(ValueError):
+            set_progress_backend("alive")
+        assert get_progress_backend() == "rich"
+
+    # END def
+
+    @pytest.mark.parametrize("value,expected", [("tqdm", "tqdm"), (" TQDM ", "tqdm")])
+    def test_env_var_sets_the_default_at_import(self, value, expected):
+        code = (
+            "import geomulticorr.core.console.progress as p;"
+            "print(p.get_progress_backend())"
+        )
+        env = {k: v for k, v in __import__("os").environ.items() if k != "PROJ_LIB"}
+        env[progress_mod.BACKEND_ENV_VAR] = value
+        out = subprocess.run(
+            [sys.executable, "-c", code],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert out.stdout.strip().splitlines()[-1] == expected
+
+    # END def
+
+
+# END class
+
+
+class TestTqdmBackend:
+    def test_terminal_draws_label_and_count(self, tty_console):
+        with BatchProgress(4, console=tty_console, backend="tqdm") as bar:
+            for _ in bar.track(range(4), key=lambda i: f"pair_{i:02d}"):
+                pass
+            captured = {"label": bar._tqdm_label.desc, "r": bar.renderable}
+        out = tty_console.file.getvalue()
+        assert "pair_03" in out, "the label row must actually be drawn"
+        assert "4/4" in out, "the count must actually be drawn"
+        assert captured["label"] == "pair_03"
+        assert captured["r"] is None, "renderable is the rich group only"
+
+    # END def
+
+    def test_terminal_uses_two_bars_closed_on_exit(self, tty_console):
+        with BatchProgress(2, console=tty_console, backend="tqdm") as bar:
+            label_bar, main_bar = bar._tqdm_label, bar._tqdm_bar
+            assert (label_bar.pos, main_bar.pos) in {(0, 1), (0, -1)}
+        assert label_bar.disable and main_bar.disable, "both bars closed"
+
+    # END def
+
+    def test_label_prefix_and_explicit_advance(self, tty_console):
+        with BatchProgress(
+            3, console=tty_console, backend="tqdm", label_prefix="Mapping: "
+        ) as bar:
+            for name in ("a", "b", "c"):
+                bar.advance(label=name)
+            captured = (bar._tqdm_label.desc, bar._tqdm_bar.n)
+        assert captured == ("Mapping: c", 3)
+        assert bar.completed == 3
+
+    # END def
+
+    def test_continue_advances_break_does_not(self, tty_console):
+        with BatchProgress(10, console=tty_console, backend="tqdm") as bar:
+            for i in bar.track(range(10)):
+                if i % 2 == 0:
+                    continue
+        assert bar.completed == 10
+        with BatchProgress(10, console=tty_console, backend="tqdm") as bar:
+            for i in bar.track(range(10)):
+                if i == 3:
+                    break
+        assert bar.completed == 3
+
+    # END def
+
+    def test_non_tty_keeps_the_throttled_log_fallback(self, file_console, gmc_records):
+        with BatchProgress(
+            10, description="x", console=file_console, interval=1e9, backend="tqdm"
+        ) as bar:
+            for _ in bar.track(range(10)):
+                pass
+            assert bar._tqdm_bar is None
+        assert "10/10 (100%)" in gmc_records[-1]
+        assert file_console.file.getvalue() == "", "no bar drawn into a log file"
+
+    # END def
+
+    def test_quieting_applies_to_tqdm_too(self, tty_console, gmc_records):
+        with BatchProgress(2, console=tty_console, backend="tqdm") as bar:
+            for _ in bar.track(range(2)):
+                logger.file("Saved EW displacement: x.tif")
+        assert not any("Saved EW displacement" in m for m in gmc_records)
+
+    # END def
+
+    def test_zero_total_builds_no_bar(self, tty_console):
+        with BatchProgress(0, console=tty_console, backend="tqdm") as bar:
+            assert bar._tqdm_bar is None
+        assert tty_console.file.getvalue() == ""
+
+    # END def
+
+    def test_jupyter_uses_one_notebook_bar_with_the_label_as_description(
+        self, monkeypatch
+    ):
+        _FakeNotebookBar.instances = []
+        monkeypatch.setitem(
+            sys.modules,
+            "tqdm.notebook",
+            types.SimpleNamespace(tqdm=_FakeNotebookBar),
+        )
+        monkeypatch.setitem(sys.modules, "ipywidgets", types.ModuleType("ipywidgets"))
+        console = types.SimpleNamespace(is_terminal=False, is_jupyter=True)
+        with BatchProgress(3, console=console, backend="tqdm") as bar:
+            for _ in bar.track(range(3), key=lambda i: f"pair_{i}"):
+                pass
+            assert bar._tqdm_label is None
+        (nb,) = _FakeNotebookBar.instances
+        assert (nb.total, nb.n, nb.desc, nb.closed) == (3, 3, "pair_2", True)
+
+    # END def
+
+
+# END class
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="session.py still imports rich.live/rich.progress at top level for its "
+    "six raw Live blocks; they go with TO_DO/05 A.2, then drop this marker",
+)
+def test_importing_geomulticorr_does_not_load_rich_live():
+    code = (
+        "import sys, geomulticorr;"
+        "print('rich.live' in sys.modules or 'rich.progress' in sys.modules)"
+    )
+    env = {k: v for k, v in __import__("os").environ.items() if k != "PROJ_LIB"}
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert out.stdout.strip().splitlines()[-1] == "False"
+
+
+# END def

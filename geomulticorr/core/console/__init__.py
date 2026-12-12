@@ -29,7 +29,11 @@
 """Console output helpers: shared rich console, progress bars + summary tables."""
 
 from geomulticorr.core.console.console import _rich_console
-from geomulticorr.core.console.progress import BatchProgress
+from geomulticorr.core.console.progress import (
+    BatchProgress,
+    get_progress_backend,
+    set_progress_backend,
+)
 from geomulticorr.core.console.tables import (
     print_register_thumbs_summary,
     print_sieve_bulk_summary,
