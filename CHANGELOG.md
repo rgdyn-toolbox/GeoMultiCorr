@@ -1,10 +1,47 @@
 # Changelog
 
-## [Unreleased]
+## [0.9.3] — 2026-12-21
 
 ### Added
 - `BatchProgress` can draw its live bar with `tqdm` instead of `rich`: pass `backend="tqdm"`,
   call `set_progress_backend("tqdm")` or set `GMC_PROGRESS_BACKEND=tqdm`. `rich` stays the default.
+- **pixi environment** (`pixi.toml` + `pixi.lock`): `pixi install` for users, `pixi install -e dev`
+  for developers (pytest, pytest-cov, black, flake8, mypy, pre-commit). GeoMultiCorr is installed
+  editable in both. `gmc_env.yml` stays for conda/micromamba users. `.gitattributes` marks
+  `pixi.lock` as generated (no diff, no 3-way merge).
+- `.github/scripts/build_code_map.py`: builds an interactive map of the package code with Graphify
+  (staging copy of `*.py` only; the repository is never written).
+
+### Changed
+- **Batch loops in `core/` use `BatchProgress`** (TO_DO/05 A.1–A.3). The six raw `rich`
+  `Live`/`Progress` blocks of `session.py` (`prepare_pairs_correlation`,
+  `launch_pairs_correlation`, `sync_after_cluster`, `reset_outputs`, `sieve_bulk`, ...) and the
+  `tqdm` loops of `compute_thumbs_similarity`, the similarity-after-correlation loop,
+  `Pzone.get_moving_areas`, `Spine` rib figures and `Xzone.get_disp_overview` now draw one
+  `BatchProgress` bar. `progress=False` builds no bar at all.
+- Failed items of a batch loop are reported once, after the loop: one warning with the count and
+  the first three (`"Similarity: 3 failed: ..."`), and one file-level line per item. Before, one
+  warning per item scrolled the bar away.
+- Dry-run commands of `launch_pairs_correlation` and the "correlation parameters changed —
+  regenerating" message of `prepare_pairs_correlation` log with `ALWAYS`, so they stay visible
+  through the bar. `ASP.clean_pair_directory(dry_run=True)` logs each file at
+  the file level; the caller logs the total. The similarity parameter fingerprint moved to debug.
+- `import geomulticorr` no longer loads `rich.live`/`rich.progress`: `sklearn` (which imports
+  `rich.progress` from 1.9) is imported inside `Pzone.cluster_addition` only, and the unused
+  `from sklearn import cluster` of `pair.py` is gone. The strict xfail on
+  `test_importing_geomulticorr_does_not_load_rich_live` is removed.
+- README and CONTRIBUTING describe the pixi route first; the README shows pre-commit and tests
+  badges.
+
+### Fixed
+- `gmc_env.yml` pins `gdal`/`libgdal` 3.12 and `pyogrio` 0.12: GDAL 3.13 with pyogrio 0.13 fails
+  writing GeoPackage fields. Keep in step with `pixi.toml`.
+
+### CI
+- `tests.yml` installs the `dev` pixi environment from `pixi.lock` (`setup-pixi`, `--locked`)
+  instead of the micromamba lock in `ci/`. Pull-request runs are limited to PRs into `main`.
+- New `pre-commit.yml` workflow: `pre-commit run --all-files --show-diff-on-failure` on pushes
+  to `main` and PRs into `main`, with the hook environments cached.
 
 ## [0.9.2] — 2026-12-01
 
