@@ -41,3 +41,7 @@ tests/__pycache__
 # Sphinx documentation build
 docs/build/
 docs/source/reference/gen_modules/
+
+# pixi environments
+.pixi/*
+!.pixi/config.toml
