@@ -626,13 +626,14 @@ class TestTqdmBackend:
 # END class
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="session.py still imports rich.live/rich.progress at top level for its "
-    "six raw Live blocks; they go with TO_DO/05 A.2, then drop this marker",
-)
 def test_importing_geomulticorr_does_not_load_rich_live():
+    """The rich live modules load only when a bar is drawn (TO_DO/05 A.2).
+
+    Two things kept them loaded before: the six raw rich blocks of
+    ``session.py``, and ``from sklearn import cluster`` in ``pair``/``pzone``
+    (scikit-learn >= 1.9 imports ``rich.progress``). sklearn is now imported
+    inside ``Pzone.cluster_addition`` only.
+    """
     code = (
         "import sys, geomulticorr;"
         "print('rich.live' in sys.modules or 'rich.progress' in sys.modules)"

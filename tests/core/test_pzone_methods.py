@@ -289,7 +289,10 @@ class FakeMA:
 
 class TestMovingAreas:
     def test_get_moving_areas_collects_per_pair(self, pz, monkeypatch):
-        mk = lambda v: SimpleNamespace(get_moving_areas=lambda n, m: (v, n, m))
+        # pa_key: the BatchProgress label (TO_DO/05 A.3); a real Pair always has it.
+        mk = lambda v: SimpleNamespace(
+            pa_key=f"pair{v}", get_moving_areas=lambda n, m: (v, n, m)
+        )
         monkeypatch.setattr(pz, "get_complete_pairs", lambda: [mk(1), mk(2)])
         assert pz.get_moving_areas(n_clusters=3, mode="x") == [(1, 3, "x"), (2, 3, "x")]
 

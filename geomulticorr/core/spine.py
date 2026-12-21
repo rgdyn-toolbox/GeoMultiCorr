@@ -28,7 +28,6 @@
 # ---------------------------------------------------------------------------- #
 import shutil
 import warnings
-from tqdm import tqdm
 from pathlib import Path
 
 
@@ -36,6 +35,8 @@ import numpy as np
 from matplotlib import pyplot as plt
 
 import geopandas as gpd
+
+from geomulticorr.core.console import BatchProgress
 
 # from telenvi import raster_tools as rt
 # from telenvi import vector_tools as vt
@@ -131,74 +132,77 @@ class Spine:
         )
 
         # Pour chaque Rib
-        for rib in tqdm(ribs.iloc, total=len(ribs)):
+        with BatchProgress(len(ribs), description="ribs") as bar:
+            for rib in bar.track(ribs.iloc, key=lambda r: str(r.rib_id)):
 
-            # Créer une figure vide
-            fig, axes = plt.subplots(ncols=5, figsize=(20, 10))
+                # Créer une figure vide
+                fig, axes = plt.subplots(ncols=5, figsize=(20, 10))
 
-            # Pour chaque composante
-            for indexComponant, componant in enumerate(["m", "x", "y"]):
+                # Pour chaque composante
+                for indexComponant, componant in enumerate(["m", "x", "y"]):
 
-                # On isole un des 3 graphiques, qui correspond à la composante
-                ax = axes[indexComponant]
+                    # On isole un des 3 graphiques, qui correspond à la composante
+                    ax = axes[indexComponant]
 
-                # Pour chaque paire
-                for indexPair, pair in enumerate(pairs):
+                    # Pour chaque paire
+                    for indexPair, pair in enumerate(pairs):
 
-                    # Il faut extraire les valeurs
-                    # De la paire, dans sa composante, le long du rib
-                    motion = pair.get_slice(rib, componant)
+                        # Il faut extraire les valeurs
+                        # De la paire, dans sa composante, le long du rib
+                        motion = pair.get_slice(rib, componant)
 
-                    # Et tracer une courbe sur le graphique de la composante
-                    ax.scatter(
-                        x=[i for i in range(len(motion))],
-                        y=motion,
-                        s=5,
-                        marker="+",
-                        color=cmap[indexPair],
-                    )
+                        # Et tracer une courbe sur le graphique de la composante
+                        ax.scatter(
+                            x=[i for i in range(len(motion))],
+                            y=motion,
+                            s=5,
+                            marker="+",
+                            color=cmap[indexPair],
+                        )
 
-                    # Couleur de fond
-                    ax.set_facecolor("black")
+                        # Couleur de fond
+                        ax.set_facecolor("black")
 
-                    # Verrouillage des bornes de l'ordonnee
-                    ax.set_ybound((yMin, yMax))
+                        # Verrouillage des bornes de l'ordonnee
+                        ax.set_ybound((yMin, yMax))
 
-                    # Titre du graphique : nom de la composante
-                    if componant == "x":
-                        titre_figure = "Deplacement vers l'Est (metres)"
-                    elif componant == "y":
-                        titre_figure = "Deplacement vers le Sud (metres)"
-                    else:
-                        titre_figure = "Deplacement bi-directionnel (metres)"
-                    ax.set_title(f"{titre_figure}")
+                        # Titre du graphique : nom de la composante
+                        if componant == "x":
+                            titre_figure = "Deplacement vers l'Est (metres)"
+                        elif componant == "y":
+                            titre_figure = "Deplacement vers le Sud (metres)"
+                        else:
+                            titre_figure = "Deplacement bi-directionnel (metres)"
+                        ax.set_title(f"{titre_figure}")
 
-            # On fixe la légende liant les couleurs des courbes
-            # aux années de chaque paire
-            axes[0].legend(
-                sorted([f"{p.pa_left.th_year}-{p.pa_right.th_year}" for p in pairs]),
-                loc="lower left",
-            )
+                # On fixe la légende liant les couleurs des courbes
+                # aux années de chaque paire
+                axes[0].legend(
+                    sorted(
+                        [f"{p.pa_left.th_year}-{p.pa_right.th_year}" for p in pairs]
+                    ),
+                    loc="lower left",
+                )
 
-            # Création d'un visuel glacier rocheux
-            thumb = axes[3]
-            thumb.imshow(backmap.array)
+                # Création d'un visuel glacier rocheux
+                thumb = axes[3]
+                thumb.imshow(backmap.array)
 
-            # Création d'une carte du rib par rapport au glacier rocheux
-            map = axes[4]
-            map.set_axis_off()
-            gpd.GeoDataFrame([self.sp_ge.data]).boundary.plot(ax=map)
-            gpd.GeoDataFrame([{"geometry": rib.geometry}]).plot(ax=map, color="red")
+                # Création d'une carte du rib par rapport au glacier rocheux
+                map = axes[4]
+                map.set_axis_off()
+                gpd.GeoDataFrame([self.sp_ge.data]).boundary.plot(ax=map)
+                gpd.GeoDataFrame([{"geometry": rib.geometry}]).plot(ax=map, color="red")
 
-            # On titre la figure entière
-            fig.suptitle(
-                f"{self.sp_pz.pz_name.upper()} | profils de mouvements sur {self.sp_ge.ge_id} | base {note}",
-                fontsize=16,
-            )
+                # On titre la figure entière
+                fig.suptitle(
+                    f"{self.sp_pz.pz_name.upper()} | profils de mouvements sur {self.sp_ge.ge_id} | base {note}",
+                    fontsize=16,
+                )
 
-            # Et on la sauve
-            figname = f"{rib.rib_id}.png"
-            fig.savefig(Path(figspath, figname))
+                # Et on la sauve
+                figname = f"{rib.rib_id}.png"
+                fig.savefig(Path(figspath, figname))
 
-            # On nettoie la figure
-            plt.close()
+                # On nettoie la figure
+                plt.close()

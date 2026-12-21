@@ -28,7 +28,6 @@
 # ---------------------------------------------------------------------------- #
 
 from pathlib import Path
-from tqdm import tqdm
 
 import itertools
 import rasterio
@@ -39,11 +38,11 @@ from rasterio.features import shapes
 
 # import cv2 as cv
 import numpy as np
-from sklearn import cluster
 
 import geomulticorr.core.thumb as gmc_thumb
 from geomulticorr.utils._image_types import normalise_image_type, type_column
 from geomulticorr._logging import logger
+from geomulticorr.core.console import BatchProgress
 
 
 def _strategy_pair_indices(
@@ -290,8 +289,10 @@ class Pzone:
         Build a clustered map for each completed pair of the pzone
         """
         mas = []
-        for pa in tqdm(self.get_complete_pairs()):
-            mas.append(pa.get_moving_areas(n_clusters, mode))
+        pairs = list(self.get_complete_pairs())  # measure first, then loop
+        with BatchProgress(len(pairs), description="moving areas") as bar:
+            for pa in bar.track(pairs, key=lambda p: p.pa_key):
+                mas.append(pa.get_moving_areas(n_clusters, mode))
         return mas
 
     def add_moving_areas(self, n_clusters=2, mode="m"):
@@ -326,6 +327,9 @@ class Pzone:
 
     def cluster_addition(self):
         def cluster_geoim(target, n_clusters=2):
+            # Imported here, not at module level: sklearn is slow to import and
+            # loads rich.progress, which `import geomulticorr` must not do.
+            from sklearn import cluster
 
             # Extract his array
             target_ar = target.array
