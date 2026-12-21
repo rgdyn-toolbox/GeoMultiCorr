@@ -6,6 +6,9 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE.md)
 [![Coverage Status](https://coveralls.io/repos/github/rgdyn-toolbox/GeoMultiCorr/badge.svg?branch=main)](https://coveralls.io/github/rgdyn-toolbox/GeoMultiCorr?branch=main)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
+[![pre-commit checks](https://github.com/rgdyn-toolbox/GeoMultiCorr/actions/workflows/pre-commit.yml/badge.svg)](https://github.com/rgdyn-toolbox/GeoMultiCorr/actions/workflows/pre-commit.yml)
+[![Tests](https://github.com/rgdyn-toolbox/GeoMultiCorr/actions/workflows/tests.yml/badge.svg)](https://github.com/rgdyn-toolbox/GeoMultiCorr/actions/workflows/tests.yml)
 
 # GeoMultiCorr
 
@@ -134,7 +137,7 @@ Key Python dependencies:
 | rasterstats | latest |
 | tqdm | latest |
 
-Full dependency list is in [`gmc_env.yml`](gmc_env.yml).
+Full dependency list is in [`pixi.toml`](pixi.toml) (and [`gmc_env.yml`](gmc_env.yml) for conda users).
 
 ---
 
@@ -149,21 +152,24 @@ cd GeoMultiCorr
 
 ## 2. Create the Python environment
 
-**Recommended — micromamba** (fastest):
+**Recommended — [pixi](https://pixi.sh)** (reproducible: versions are pinned in `pixi.lock`):
 
 ```bash
-micromamba env create -f gmc_env.yml
+pixi install            # users
+pixi install -e dev     # developers: adds pytest, black, flake8, mypy, pre-commit
+pixi shell              # activate (add -e dev for the dev environment)
+```
+
+GeoMultiCorr itself is installed in editable mode by pixi, so step 3 is not needed with this route.
+
+**Alternative — conda / mamba / micromamba:**
+
+```bash
+micromamba env create -f gmc_env.yml     # or: conda env create -f gmc_env.yml
 micromamba activate gmc_env
 ```
 
-**Alternative — conda / mamba:**
-
-```bash
-conda env create -f gmc_env.yml
-conda activate gmc_env
-```
-
-## 3. Install GeoMultiCorr
+## 3. Install GeoMultiCorr (conda route only)
 
 ```bash
 pip install -e .
@@ -199,8 +205,7 @@ In the meantime, explore the worked examples in [`notebooks/`](notebooks/):
 Launch with:
 
 ```bash
-micromamba activate gmc_env
-jupyter lab notebooks/
+pixi run jupyter lab notebooks/     # or, in an activated environment: jupyter lab notebooks/
 ```
 
 ---

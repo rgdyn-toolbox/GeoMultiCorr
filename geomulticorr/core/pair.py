@@ -38,7 +38,6 @@ import rasterio
 import numpy as np
 import pandas as pd
 import geopandas as gpd
-from sklearn import cluster
 
 import geoutils as gu
 import matplotlib.pyplot as plt

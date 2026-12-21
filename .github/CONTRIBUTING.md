@@ -21,9 +21,10 @@ git remote add upstream https://github.com/rgdyn-toolbox/GeoMultiCorr.git
 ### 2. Set Up Development Environment
 
 ```bash
-# Create and activate conda environment
-mamba env create -f gmc_env.yml
-conda activate gmc_env
+# Create the dev environment (pytest, black, flake8, mypy, pre-commit) with pixi
+pixi install -e dev
+pixi shell -e dev
+# (conda alternative: micromamba env create -f gmc_env.yml && pip install -e .)
 
 # Install ASP (Ames Stereo Pipeline)
 bash install_ASP.sh
@@ -44,7 +45,7 @@ Use descriptive branch names. Examples:
 
 ### Code Style
 
-- **Python style:** Follow [PEP 8](https://pep8.org/). Use `black` for formatting (installed in gmc_env).
+- **Python style:** Follow [PEP 8](https://pep8.org/). Use `black` for formatting (in the `dev` pixi environment).
 - **Type hints:** Use type hints in new code (see `geomulticorr/_typing.py` for conventions).
 - **Comments:** Minimal comments; only explain *why*, not *what*. The code structure should be self-documenting.
 - **Docstrings:** Concise one-liners for public functions; longer docstrings only when behavior is non-obvious.
@@ -55,13 +56,13 @@ Before submitting, ensure all tests pass:
 
 ```bash
 # Run all tests
-pytest tests/ -v
+pixi run -e dev pytest tests/ -v
 
 # Run specific test module
-pytest tests/core/test_session_layout.py
+pixi run -e dev pytest tests/core/test_session_layout.py
 
 # Run with coverage
-pytest tests/ --cov=geomulticorr --cov-report=html
+pixi run -e dev pytest tests/ --cov=geomulticorr --cov-report=html
 ```
 
 **Add tests for new features.** Our test baseline: **1564 tests, ~1563 passing**. See `tests/` for structure and patterns.

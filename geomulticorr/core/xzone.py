@@ -29,8 +29,9 @@
 import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
-from tqdm import tqdm
 import geopandas as gpd
+
+from geomulticorr.core.console import BatchProgress
 
 # from telenvi import raster_tools as rt
 
@@ -109,14 +110,15 @@ class Xzone:
     def get_disp_overview(self):
         disps = []
         pairs = self.get_pairs_complete()
-        for p in tqdm(pairs):
-            row = pd.Series(dtype="object")
-            row["l"] = int(p.pa_left.th_year)
-            row["r"] = int(p.pa_right.th_year)
-            row["d"] = self.get_mean_disp_on_pair(p.pa_magn_path)
-            row["s"] = row.d / (row.r - row.l)
-            row["abs_s"] = abs(row.d)
-            disps.append(row)
+        with BatchProgress(len(pairs), description="xzone overview") as bar:
+            for p in bar.track(pairs, key=lambda p: p.pa_key):
+                row = pd.Series(dtype="object")
+                row["l"] = int(p.pa_left.th_year)
+                row["r"] = int(p.pa_right.th_year)
+                row["d"] = self.get_mean_disp_on_pair(p.pa_magn_path)
+                row["s"] = row.d / (row.r - row.l)
+                row["abs_s"] = abs(row.d)
+                disps.append(row)
         return pd.DataFrame(disps)
 
     def show_mean_velocities(

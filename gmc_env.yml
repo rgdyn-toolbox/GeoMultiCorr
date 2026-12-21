@@ -23,8 +23,9 @@ dependencies:
   - xarray
   - rioxarray
   - dask
-  - gdal
-  - libgdal
+  # GDAL 3.13 + pyogrio 0.13 fail writing GeoPackage fields; keep in step with pixi.toml
+  - gdal=3.12.*
+  - libgdal=3.12.*
   - rasterstats
   - geocube
   - scikit-image
@@ -33,7 +34,7 @@ dependencies:
   - pillow
   - affine
   - pandas
-  - pyogrio
+  - pyogrio=0.12.*
   - shapely
   - geemap
   - earthengine-api

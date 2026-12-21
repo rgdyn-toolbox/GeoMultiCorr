@@ -36,13 +36,13 @@ It provides methods to initialize a session, access project data such as process
 from __future__ import annotations
 
 import collections
+import contextlib
 import pathlib
 import warnings
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
 import re
 from shapely.geometry import Polygon, MultiPolygon
-import tqdm
 import shutil
 import subprocess
 from datetime import datetime
@@ -59,16 +59,6 @@ import rasterio.crs as rio_crs
 import rasterio.transform as rio_transform
 from shapely.geometry import shape
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from rich.console import Group as _RichGroup
-from rich.live import Live as _RichLive
-from rich.progress import (
-    Progress,
-    TextColumn,
-    BarColumn,
-    MofNCompleteColumn,
-    TimeElapsedColumn,
-)
-from rich.text import Text as _RichText
 
 # Interactive tools
 from ipyleaflet import Map, DrawControl
@@ -92,7 +82,6 @@ import geomulticorr.utils._pairing_recipe as gmc_recipe
 import geomulticorr.correlation.supported_sensors as gmc_sensors
 
 from geomulticorr.core.console import (
-    _rich_console,
     BatchProgress,
     print_register_thumbs_summary,
     print_sieve_bulk_summary,
@@ -104,7 +93,7 @@ from geomulticorr.core.console import (
     print_apply_corrections_summary,
 )
 
-from geomulticorr._logging import logger
+from geomulticorr._logging import ALWAYS, logger
 from geomulticorr._profiling import profile as gmc_profile
 from geomulticorr.utils._image_types import (
     ELEVATION_DIRNAME,
@@ -611,6 +600,27 @@ def open_gmc_session(
         target_directory_path = pathlib.Path(target_directory_path)
     # END if
     return Session(target_directory_path, epsg_code, empty_geodatabase, template)
+
+
+def _log_batch_failures(what: str, failures: list[tuple[str, str]]) -> None:
+    """Report the failed items of a batch loop once, after the loop (TO_DO/05 A.1).
+
+    Every failure goes to the file level (one line each); the console gets one
+    warning with the count and the first three, instead of one warning per item
+    scrolling the progress bar away.
+
+    :param what: What the loop measured, e.g. ``"Similarity"``.
+    :type what: str
+    :param failures: ``(item, error message)`` per failed item.
+    :type failures: list[tuple[str, str]]
+    """
+    if not failures:
+        return
+    for item, err in failures:
+        logger.file(f"{what} {item} failed: {err}")
+    head = "; ".join(f"{item}: {err}" for item, err in failures[:3])
+    more = f" (+{len(failures) - 3} more)" if len(failures) > 3 else ""
+    logger.warning(f"{what}: {len(failures)} failed: {head}{more}")
 
 
 def _effective_plan_row(pair, group: str, source: str, params: dict, rec: dict) -> dict:
@@ -2131,46 +2141,57 @@ class Session:
         todo = [(i, j) for i, j in idx if (keys[i], keys[j]) not in reusable]
         logger.info(
             f"Similarity '{pz_name}' ({t}): {len(idx)} couple(s), "
-            f"{len(idx) - len(todo)} reused, {len(todo)} to measure "
-            f"(params {params_hash})"
+            f"{len(idx) - len(todo)} reused, {len(todo)} to measure"
         )
+        logger.debug(f"Similarity params {params_hash}: {fingerprint}")
 
         cache: dict = {}
         rows = []
-        for i, j in tqdm.tqdm(todo, disable=not progress, desc="similarity"):
-            a, b = thumbs.iloc[i], thumbs.iloc[j]
-            try:
-                report = sim_raster.compare_rasters(
-                    a["file"],
-                    b["file"],
-                    moving_areas=moving_areas,
-                    buffer=moving_buffer,
-                    grid=target,
-                    cache=cache,
-                    **params,
+        failures: list[tuple[str, str]] = []
+        with contextlib.ExitStack() as stack:
+            couples: Any = todo
+            if progress:  # progress=False: no bar at all
+                bar = stack.enter_context(
+                    BatchProgress(len(todo), description="similarity")
                 )
-            except Exception as exc:  # one unreadable file must not stop a batch
-                logger.warning(f"Similarity {keys[i]} / {keys[j]} failed: {exc}")
-                continue
-            da = pd.Timestamp(a["th_date"])
-            db = pd.Timestamp(b["th_date"])
-            rows.append(
-                {
-                    "pz_name": pz_name,
-                    "image_type": t,
-                    "left_key": keys[i],
-                    "right_key": keys[j],
-                    "left_date": str(a["th_date"]),
-                    "right_date": str(b["th_date"]),
-                    "left_sensor": a["th_sensor"],
-                    "right_sensor": b["th_sensor"],
-                    "cross_sensor": families[i] != families[j],
-                    "dt_days": abs((db - da).days),
-                    "doy_diff": abs(da.dayofyear - db.dayofyear),
-                    "params_hash": params_hash,
-                    **report,
-                }
-            )
+                couples = bar.track(
+                    todo, key=lambda ij: f"{keys[ij[0]]} / {keys[ij[1]]}"
+                )
+            for i, j in couples:
+                a, b = thumbs.iloc[i], thumbs.iloc[j]
+                try:
+                    report = sim_raster.compare_rasters(
+                        a["file"],
+                        b["file"],
+                        moving_areas=moving_areas,
+                        buffer=moving_buffer,
+                        grid=target,
+                        cache=cache,
+                        **params,
+                    )
+                except Exception as exc:  # one unreadable file must not stop a batch
+                    failures.append((f"{keys[i]} / {keys[j]}", str(exc)))
+                    continue
+                da = pd.Timestamp(a["th_date"])
+                db = pd.Timestamp(b["th_date"])
+                rows.append(
+                    {
+                        "pz_name": pz_name,
+                        "image_type": t,
+                        "left_key": keys[i],
+                        "right_key": keys[j],
+                        "left_date": str(a["th_date"]),
+                        "right_date": str(b["th_date"]),
+                        "left_sensor": a["th_sensor"],
+                        "right_sensor": b["th_sensor"],
+                        "cross_sensor": families[i] != families[j],
+                        "dt_days": abs((db - da).days),
+                        "doy_diff": abs(da.dayofyear - db.dayofyear),
+                        "params_hash": params_hash,
+                        **report,
+                    }
+                )
+        _log_batch_failures("Similarity", failures)
         columns = list(SIMILARITY_ID_COLUMNS) + list(sim_raster.REPORT_KEYS) + ["score"]
         new = pd.DataFrame(rows, columns=columns[:-1])
 
@@ -2393,117 +2414,137 @@ class Session:
 
         todo = [x for x in self._correlated_pair_folders(pz_name, t) if x[0] in before]
         out, skipped = [], 0
-        for couple, name, folder, left, right in tqdm.tqdm(
-            todo, disable=not progress, desc="similarity after correlation"
-        ):
-            js_path = folder / f"{name}.json"
-            disp = folder / f"{name}-F.tif"
-            if not js_path.exists() or not disp.exists():
-                skipped += 1
-                continue
-            ncc = folder / f"{name}-F-ncc.tif"
-            ew = folder / f"{name}-F_EW_corr.tif"
-            ns = folder / f"{name}-F_NS_corr.tif"
-            has_corr = ew.exists() and ns.exists()
-            sources_raw = {"disp": _mtime(disp), "ncc": _mtime(ncc)}
-            sources_corr = {"ew": _mtime(ew), "ns": _mtime(ns)} if has_corr else None
-            try:
-                stored = json.loads(js_path.read_text()).get("similarity")
-            except (OSError, ValueError):
-                stored = None
-            if (
-                not overwrite
-                and isinstance(stored, dict)
-                and stored.get("params") == json_tree(params)
-                and ((stored.get("after") or {}).get("raw") or {}).get("sources")
-                == sources_raw
-                and (
-                    ((stored.get("after") or {}).get("corrected") or {}).get("sources")
+        failures: list[tuple[str, str]] = []
+        write_failures: list[tuple[str, str]] = []
+        with contextlib.ExitStack() as stack:
+            items: Any = todo
+            if progress:  # progress=False: no bar at all
+                bar = stack.enter_context(
+                    BatchProgress(len(todo), description="similarity after correlation")
                 )
-                == sources_corr
-            ):
-                out.append((couple, name, stored))
-                continue
-            try:
-                dx, dy, valid, grid = sim_raster.read_disparity(disp)
-                left_path, right_path = thumbs / f"{left}.tif", thumbs / f"{right}.tif"
-                if sim_raster.Grid.of(left_path).key() != grid.key():
-                    raise ValueError(f"{disp.name} is not on the grid of {left}.tif")
-                keep = sim_raster.stable_mask(moving_areas, grid, buffer)
-                raw = sim_raster.compare_after_correlation(
-                    left_path,
-                    right_path,
-                    dx,
-                    dy,
-                    valid,
-                    grid=grid,
-                    keep=keep,
-                    **report_kw,
+                items = bar.track(todo, key=lambda x: x[1])
+            for couple, name, folder, left, right in items:
+                js_path = folder / f"{name}.json"
+                disp = folder / f"{name}-F.tif"
+                if not js_path.exists() or not disp.exists():
+                    skipped += 1
+                    continue
+                ncc = folder / f"{name}-F-ncc.tif"
+                ew = folder / f"{name}-F_EW_corr.tif"
+                ns = folder / f"{name}-F_NS_corr.tif"
+                has_corr = ew.exists() and ns.exists()
+                sources_raw = {"disp": _mtime(disp), "ncc": _mtime(ncc)}
+                sources_corr = (
+                    {"ew": _mtime(ew), "ns": _mtime(ns)} if has_corr else None
                 )
-                ncc_stats = {"median": np.nan, "frac_gte_050": np.nan}
-                if ncc.exists():
-                    arr, g = sim_raster.read_image(ncc)
-                    if g.shape == grid.shape:
-                        ncc_stats = sim_raster.masked_stats(arr, keep)
-                raw.update(
-                    ncc_median=ncc_stats["median"],
-                    ncc_q50=ncc_stats["frac_gte_050"],
-                    sources=sources_raw,
-                )
-                corrected = None
-                if has_corr:
-                    cdx, cdy, cvalid = sim_raster.displacement_to_disparity(
-                        ew, ns, grid
+                try:
+                    stored = json.loads(js_path.read_text()).get("similarity")
+                except (OSError, ValueError):
+                    stored = None
+                if (
+                    not overwrite
+                    and isinstance(stored, dict)
+                    and stored.get("params") == json_tree(params)
+                    and ((stored.get("after") or {}).get("raw") or {}).get("sources")
+                    == sources_raw
+                    and (
+                        ((stored.get("after") or {}).get("corrected") or {}).get(
+                            "sources"
+                        )
                     )
-                    corrected = sim_raster.compare_after_correlation(
+                    == sources_corr
+                ):
+                    out.append((couple, name, stored))
+                    continue
+                try:
+                    dx, dy, valid, grid = sim_raster.read_disparity(disp)
+                    left_path, right_path = (
+                        thumbs / f"{left}.tif",
+                        thumbs / f"{right}.tif",
+                    )
+                    if sim_raster.Grid.of(left_path).key() != grid.key():
+                        raise ValueError(
+                            f"{disp.name} is not on the grid of {left}.tif"
+                        )
+                    keep = sim_raster.stable_mask(moving_areas, grid, buffer)
+                    raw = sim_raster.compare_after_correlation(
                         left_path,
                         right_path,
-                        cdx,
-                        cdy,
-                        cvalid,
+                        dx,
+                        dy,
+                        valid,
                         grid=grid,
                         keep=keep,
                         **report_kw,
                     )
-                    # NMAD on the maps' own (extraction) grid and stable ground.
-                    native = sim_raster.Grid.of(ew)
-                    keep_native = sim_raster.stable_mask(moving_areas, native, buffer)
-                    n_ew = sim_raster.masked_stats(
-                        sim_raster.read_image(ew)[0], keep_native
-                    )["nmad"]
-                    n_ns = sim_raster.masked_stats(
-                        sim_raster.read_image(ns)[0], keep_native
-                    )["nmad"]
-                    corrected.update(
-                        nmad_ew_m=n_ew,
-                        nmad_ns_m=n_ns,
-                        nmad_m=float(np.hypot(n_ew, n_ns)),
-                        nmad_px=float(np.hypot(n_ew, n_ns)) / grid.res,
-                        sources=sources_corr,
+                    ncc_stats = {"median": np.nan, "frac_gte_050": np.nan}
+                    if ncc.exists():
+                        arr, g = sim_raster.read_image(ncc)
+                        if g.shape == grid.shape:
+                            ncc_stats = sim_raster.masked_stats(arr, keep)
+                    raw.update(
+                        ncc_median=ncc_stats["median"],
+                        ncc_q50=ncc_stats["frac_gte_050"],
+                        sources=sources_raw,
                     )
-            except Exception as exc:  # one bad pair must not stop a batch
-                logger.warning(f"Similarity after correlation of {name} failed: {exc}")
-                continue
-            prior = before[couple]
-            block = json_tree(
-                {
-                    "params": params,
-                    "couple": list(couple),
-                    "orientation": (
-                        "forward" if prior["left_key"] == left else "backward"
-                    ),
-                    "before": {k: prior[k] for k in before_cols},
-                    "after": {"raw": raw, "corrected": corrected},
-                    "written_utc": datetime.now()
-                    .astimezone()
-                    .isoformat(timespec="seconds"),
-                }
-            )
-            try:
-                gmc_stats.update_stats_file(js_path, "similarity", block)
-            except (OSError, ValueError, TypeError) as exc:
-                logger.warning(f"Could not write the similarity of {name}: {exc}")
-            out.append((couple, name, block))
+                    corrected = None
+                    if has_corr:
+                        cdx, cdy, cvalid = sim_raster.displacement_to_disparity(
+                            ew, ns, grid
+                        )
+                        corrected = sim_raster.compare_after_correlation(
+                            left_path,
+                            right_path,
+                            cdx,
+                            cdy,
+                            cvalid,
+                            grid=grid,
+                            keep=keep,
+                            **report_kw,
+                        )
+                        # NMAD on the maps' own (extraction) grid and stable ground.
+                        native = sim_raster.Grid.of(ew)
+                        keep_native = sim_raster.stable_mask(
+                            moving_areas, native, buffer
+                        )
+                        n_ew = sim_raster.masked_stats(
+                            sim_raster.read_image(ew)[0], keep_native
+                        )["nmad"]
+                        n_ns = sim_raster.masked_stats(
+                            sim_raster.read_image(ns)[0], keep_native
+                        )["nmad"]
+                        corrected.update(
+                            nmad_ew_m=n_ew,
+                            nmad_ns_m=n_ns,
+                            nmad_m=float(np.hypot(n_ew, n_ns)),
+                            nmad_px=float(np.hypot(n_ew, n_ns)) / grid.res,
+                            sources=sources_corr,
+                        )
+                except Exception as exc:  # one bad pair must not stop a batch
+                    failures.append((name, str(exc)))
+                    continue
+                prior = before[couple]
+                block = json_tree(
+                    {
+                        "params": params,
+                        "couple": list(couple),
+                        "orientation": (
+                            "forward" if prior["left_key"] == left else "backward"
+                        ),
+                        "before": {k: prior[k] for k in before_cols},
+                        "after": {"raw": raw, "corrected": corrected},
+                        "written_utc": datetime.now()
+                        .astimezone()
+                        .isoformat(timespec="seconds"),
+                    }
+                )
+                try:
+                    gmc_stats.update_stats_file(js_path, "similarity", block)
+                except (OSError, ValueError, TypeError) as exc:
+                    write_failures.append((name, str(exc)))
+                out.append((couple, name, block))
+        _log_batch_failures("Similarity after correlation", failures)
+        _log_batch_failures("Writing the similarity", write_failures)
         if skipped:
             logger.info(
                 f"{skipped} pair(s) of '{pz_name}' have no stats JSON or -F.tif "
@@ -4792,16 +4833,6 @@ class Session:
             f"EPSG:{epsg_code}" if epsg_code is not None else f"EPSG:{self.epsg}"
         )
 
-        file_name = _RichText("Mapping georasters: ", style="cyan")
-        progress = Progress(
-            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TextColumn("•"),
-            TimeElapsedColumn(),
-            console=_rich_console,
-        )
-
         with ThreadPoolExecutor(max_workers=max_workers) as ex:
             futures = [
                 ex.submit(
@@ -4815,26 +4846,24 @@ class Session:
             ]
             rows = []
             errors = []
-            task = progress.add_task("", total=len(futures))
-            with _RichLive(
-                _RichGroup(file_name, progress),
-                console=_rich_console,
-                transient=False,
-                refresh_per_second=10,
-            ) as live:
+            # Pooled loop: completion order is not submission order, so the
+            # explicit advance(label=...) form, in a finally.
+            with BatchProgress(
+                len(futures),
+                description="map_georasters",
+                label_prefix="Mapping georasters: ",
+            ) as bar:
                 for future in as_completed(futures):
+                    label = None
                     try:
                         rec = future.result()
                         if rec:
-                            file_name.plain = (
-                                f"Mapping georasters: {rec.get('filename', '')}"
-                            )
+                            label = rec.get("filename", "")
                             rows.append(rec)
                     except Exception as e:
                         errors.append(str(e))
                     finally:
-                        progress.advance(task)
-                        live.refresh()
+                        bar.advance(label=label)
 
         if not rows:
             error_msg = "No features collected."
@@ -6543,24 +6572,15 @@ class Session:
             pz_written: list[pathlib.Path] = []
             _summary_rows: list[dict] = []
 
-            thumb_name_text = _RichText("", style="cyan")
-            progress = Progress(
-                TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
-                BarColumn(),
-                MofNCompleteColumn(),
-                TextColumn("•"),
-                TimeElapsedColumn(),
-                console=_rich_console,
-            )
-            task = progress.add_task("", total=len(groups))
+            def _sieve_label(item: tuple[int, Any]) -> str:
+                """Thumb name of one (date, sensor) group, shown as the bar label."""
+                acq_date, sensor = groups.index[item[0]]
+                if image_type in ("opt", "dem"):
+                    return f"{pz['pz_name']}_{acq_date}_{sensor}{res_tag}.tif"
+                return f"{pz['pz_name']}_dem.tif"
 
-            with _RichLive(
-                _RichGroup(thumb_name_text, progress),
-                console=_rich_console,
-                transient=False,
-                refresh_per_second=10,
-            ) as live:
-                for group_id, group in enumerate(groups):
+            with BatchProgress(len(groups), description="sieve_bulk") as bar:
+                for group_id, group in bar.track(enumerate(groups), key=_sieve_label):
                     acq_date = groups.index[group_id][0]
                     sensor = groups.index[group_id][1]
 
@@ -6583,9 +6603,6 @@ class Session:
                             ("reference_dem", pathlib.Path(pz_dem_dir, thumb_name))
                         ]
 
-                    thumb_name_text.plain = thumb_name
-                    live.refresh()
-
                     # skip_existing is judged per output file: an existing DEM
                     # whose slope is missing only computes the slope.
                     todo = [
@@ -6604,8 +6621,6 @@ class Session:
                                 "status": "↷ skipped",
                             }
                         )
-                        progress.advance(task)
-                        live.refresh()
                         continue
 
                     # Cropping phase
@@ -6640,8 +6655,6 @@ class Session:
                                 "status": "✗ no data",
                             }
                         )
-                        progress.advance(task)
-                        live.refresh()
                         continue
                     elif len(fully) == 1:
                         thumb = fully[0]
@@ -6687,8 +6700,6 @@ class Session:
                             {"name": thumb_name, "sensor": sensor, "status": "✓ done"}
                         )
                     del thumb, fully
-                    progress.advance(task)
-                    live.refresh()
 
             written[pz["pz_name"]] = pz_written
 
@@ -8110,25 +8121,8 @@ class Session:
         #: by reference: its "script" entry (the action) is set further down.
         effective_inputs: list[tuple] = []
 
-        pair_name = _RichText("", style="cyan")
-        progress = Progress(
-            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TextColumn("•"),
-            TimeElapsedColumn(),
-            console=_rich_console,
-        )
-        task = progress.add_task("", total=len(pairs))
-
-        with _RichLive(
-            _RichGroup(pair_name, progress),
-            console=_rich_console,
-            transient=False,
-            refresh_per_second=10,
-        ) as live:
-            for pair in pairs:
-                pair_name.plain = pair.pa_key
+        with BatchProgress(len(pairs), description="prepare_correlation") as bar:
+            for pair in bar.track(pairs, key=lambda p: p.pa_key):
                 rec = {
                     "pair": pair.pa_key,
                     "directory": "—",
@@ -8161,8 +8155,6 @@ class Session:
                 if all(pair.check_corr_outputs().values()) and not overwrite:
                     rec["script"] = "skipped (complete)"
                     summary_rows.append(rec)
-                    progress.advance(task)
-                    live.refresh()
                     continue
 
                 # 1. Create output directory
@@ -8195,12 +8187,12 @@ class Session:
                         bash_scripts.append(bash_path)
                         rec["script"] = "reused"
                         summary_rows.append(rec)
-                        progress.advance(task)
-                        live.refresh()
                         continue
+                    # ALWAYS: must stay visible through the bar's quiet().
                     logger.info(
                         f"{pair.pa_key}: correlation parameters changed — "
-                        f"regenerating the script and parameters file"
+                        f"regenerating the script and parameters file",
+                        extra=ALWAYS,
                     )
 
                 # 4. Write correlation parameters settings file
@@ -8236,8 +8228,6 @@ class Session:
                 rec["script"] = bash_path.name
 
                 summary_rows.append(rec)
-                progress.advance(task)
-                live.refresh()
 
         print_prepare_correlation_summary(summary_rows, print_summary=print_summary)
 
@@ -8368,38 +8358,20 @@ class Session:
         return_codes: list[int] = []
         summary_rows: list[dict] = []
 
-        pair_name = _RichText("", style="cyan")
-        progress = Progress(
-            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TextColumn("•"),
-            TimeElapsedColumn(),
-            console=_rich_console,
-        )
-        task = progress.add_task("", total=len(ready))
-
-        with _RichLive(
-            _RichGroup(pair_name, progress),
-            console=_rich_console,
-            transient=False,
-            refresh_per_second=10,
-        ) as live:
-            for pair, script in ready:
-                pair_name.plain = pair.pa_key
-                live.refresh()
-
+        n_cleaned_pairs = n_cleaned_files = 0
+        with BatchProgress(len(ready), description="launch_correlation") as bar:
+            for pair, script in bar.track(ready, key=lambda ps: ps[0].pa_key):
                 if use_cluster:
                     cmd = ["oarsub", "-S", str(script.resolve())]
                 else:
                     cmd = ["bash", str(script)]
 
                 if dry_run:
-                    logger.info(f"DRY RUN: {' '.join(cmd)}")
+                    # ALWAYS: the command is what a dry run is for; keep it
+                    # visible through the bar's quiet().
+                    logger.info(f"DRY RUN: {' '.join(cmd)}", extra=ALWAYS)
                     return_codes.append(0)
                     summary_rows.append({"pair": pair.pa_key, "status": "dry run"})
-                    progress.advance(task)
-                    live.refresh()
                     continue
 
                 result = subprocess.run(
@@ -8421,13 +8393,16 @@ class Session:
                     logger.error(f"Failed [{pair.pa_key}]: {result.stderr.strip()}")
                 else:
                     if clean and not use_cluster:
-                        ASP.clean_pair_directory(pair)
+                        n_cleaned_files += len(ASP.clean_pair_directory(pair))
+                        n_cleaned_pairs += 1
                     summary_rows.append(
                         {"pair": pair.pa_key, "status": "[green]launched[/green]"}
                     )
 
-                progress.advance(task)
-                live.refresh()
+        if n_cleaned_pairs:
+            logger.info(
+                f"Cleaned {n_cleaned_pairs} pair(s), {n_cleaned_files} file(s)."
+            )
 
         # Summary table
         print_launch_correlation_summary(summary_rows, print_summary=print_summary)
@@ -8640,33 +8615,17 @@ class Session:
 
         summary_rows: list[dict] = []
 
-        pair_name = _RichText("", style="cyan")
-        progress = Progress(
-            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TextColumn("•"),
-            TimeElapsedColumn(),
-            console=_rich_console,
-        )
-        task = progress.add_task("", total=len(pairs))
-
-        with _RichLive(
-            _RichGroup(pair_name, progress),
-            console=_rich_console,
-            transient=False,
-            refresh_per_second=10,
-        ) as live:
-            for pair in pairs:
-                pair_name.plain = pair.pa_key
-                live.refresh()
-
+        n_cleaned_pairs = n_cleaned_files = 0
+        with BatchProgress(len(pairs), description="sync_after_cluster") as bar:
+            for pair in bar.track(pairs, key=lambda p: p.pa_key):
                 status = pair.get_status()
                 n_deleted = 0
 
                 if clean and status == "complete":
                     removed = ASP.clean_pair_directory(pair)
                     n_deleted = len(removed)
+                    n_cleaned_pairs += 1
+                    n_cleaned_files += n_deleted
 
                 summary_rows.append(
                     {
@@ -8681,9 +8640,10 @@ class Session:
                     }
                 )
 
-                progress.advance(task)
-                live.refresh()
-
+        if clean:
+            logger.info(
+                f"Cleaned {n_cleaned_pairs} pair(s), {n_cleaned_files} file(s)."
+            )
         self._sync_pairs_status(pairs)
 
         print_sync_after_cluster_summary(summary_rows, print_summary=print_summary)
@@ -8723,27 +8683,8 @@ class Session:
         deleted_all: list[pathlib.Path] = []
         summary_rows: list[dict] = []
 
-        pair_name = _RichText("", style="cyan")
-        progress = Progress(
-            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TextColumn("•"),
-            TimeElapsedColumn(),
-            console=_rich_console,
-        )
-        task = progress.add_task("", total=len(pairs))
-
-        with _RichLive(
-            _RichGroup(pair_name, progress),
-            console=_rich_console,
-            transient=False,
-            refresh_per_second=10,
-        ) as live:
-            for pair in pairs:
-                pair_name.plain = pair.pa_key
-                live.refresh()
-
+        with BatchProgress(len(pairs), description="reset_outputs") as bar:
+            for pair in bar.track(pairs, key=lambda p: p.pa_key):
                 status_before = pair.get_status()
                 deleted: list[pathlib.Path] = []
 
@@ -8767,8 +8708,6 @@ class Session:
                         ),
                     }
                 )
-                progress.advance(task)
-                live.refresh()
 
         if not dry_run:
             self._sync_pairs_status(pairs)

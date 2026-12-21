@@ -252,6 +252,55 @@ def test_errors(session):
         session.compute_thumbs_similarity("TestPz", kernal=21, progress=False)
 
 
+class TestBatchOutput:
+    """The similarity loop goes through BatchProgress (TO_DO/05 A.3)."""
+
+    def test_failed_couples_give_one_warning(self, session, monkeypatch, caplog_gmc):
+        import logging
+
+        import geomulticorr.similarity.raster as sim_raster
+
+        real = sim_raster.compare_rasters
+
+        def _compare(a, b, **kw):
+            if PS_OTHER in (pathlib.Path(a).stem, pathlib.Path(b).stem):
+                raise OSError("unreadable")
+            return real(a, b, **kw)
+
+        monkeypatch.setattr(sim_raster, "compare_rasters", _compare)
+        with caplog_gmc.at_level(logging.DEBUG, logger="GMC"):
+            f = session.compute_thumbs_similarity("TestPz", **KW)
+        assert len(f) == 3  # the three couples without PS_OTHER
+        warnings = [r for r in caplog_gmc.records if r.levelno == logging.WARNING]
+        failed = [r for r in warnings if "failed" in r.getMessage()]
+        assert len(failed) == 1  # one aggregated line, not one per couple
+        assert failed[0].getMessage().startswith("Similarity: 3 failed:")
+        # every failure is still recorded, one line each, below warning
+        per_couple = [
+            r
+            for r in caplog_gmc.records
+            if r.levelno < logging.WARNING and "unreadable" in r.getMessage()
+        ]
+        assert len(per_couple) == 3
+
+    def test_progress_false_builds_no_bar(self, session, monkeypatch):
+        import geomulticorr.core.session as gmc_session
+
+        def _no_bar(*a, **k):
+            raise AssertionError("progress=False must not build a BatchProgress")
+
+        monkeypatch.setattr(gmc_session, "BatchProgress", _no_bar)
+        assert len(session.compute_thumbs_similarity("TestPz", **KW)) == 6
+
+    def test_progress_true_gives_the_same_frame(self, session):
+        a = session.compute_thumbs_similarity("TestPz", **KW)
+        b = session.compute_thumbs_similarity(
+            "TestPz", **{**KW, "progress": True, "overwrite": True}
+        )
+        cols = [c for c in a.columns if c != "score"]
+        pd.testing.assert_frame_equal(a[cols], b[cols])
+
+
 def test_resolves_thumbs_through_layout_not_stored_path(session):
     """A moved project (stale th_path) still finds its thumbs."""
     session._thumbs["th_path"] = [
