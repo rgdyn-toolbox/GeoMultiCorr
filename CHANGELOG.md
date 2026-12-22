@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.9.4] — 2026-12-22
+
+### Added
+- **ASP is found through pixi.** `pixi.toml` runs `scripts/activate_asp.sh` on activation: when
+  `ASP_HOME` points at an unpacked ASP release, its `bin/` is appended to `PATH` in every pixi
+  environment (`pixi shell`, `pixi run`). Set `export ASP_HOME=...` once in `~/.bashrc` instead of
+  adding the folder to `PATH`; a new ASP release only changes that path. The folder is appended,
+  never prepended, because ASP ships its own `gdal*` tools and `python` and must not shadow the
+  environment's. With `ASP_HOME` unset nothing changes and `ASP()` raises its usual
+  "unable to find ASP executable" error. `pixi.toml` holds no machine-specific path.
+
+### Changed
+- **The pixi environments are named `gmc-usr` (users) and `gmc-dev` (users + pytest,
+  pytest-cov, black, flake8, mypy, pre-commit)**, replacing `default` and `dev`. Pixi accepts only
+  lowercase letters, digits and dashes in an environment name, so there is no `gmc_usr`. The
+  implicit `default` environment cannot be removed: it stays in the same solve group as `gmc-usr`
+  (it never resolves differently) and is not meant to be installed. Use `pixi install -e gmc-usr`
+  or `-e gmc-dev`, `pixi shell -e gmc-dev`, `pixi run -e gmc-dev test`. The environment folder is
+  now `.pixi/envs/gmc-dev/`.
+- `tests.yml` installs the `gmc-dev` environment (`environments: gmc-dev`, `pixi run --locked
+  -e gmc-dev pytest ...`). The README and CONTRIBUTING use the new names.
+- The workspace can be registered once (`pixi workspace register --name gmc`) and activated
+  from any folder with `pixi shell -w gmc -e gmc-dev`.
+
 ## [0.9.3] — 2026-12-21
 
 ### Added

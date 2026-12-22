@@ -155,9 +155,9 @@ cd GeoMultiCorr
 **Recommended — [pixi](https://pixi.sh)** (reproducible: versions are pinned in `pixi.lock`):
 
 ```bash
-pixi install            # users
-pixi install -e dev     # developers: adds pytest, black, flake8, mypy, pre-commit
-pixi shell              # activate (add -e dev for the dev environment)
+pixi install -e gmc-usr     # users
+pixi install -e gmc-dev     # developers: adds pytest, black, flake8, mypy, pre-commit
+pixi shell -e gmc-usr       # activate (use -e gmc-dev for the developer environment)
 ```
 
 GeoMultiCorr itself is installed in editable mode by pixi, so step 3 is not needed with this route.
