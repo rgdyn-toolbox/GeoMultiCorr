@@ -22,8 +22,8 @@ git remote add upstream https://github.com/rgdyn-toolbox/GeoMultiCorr.git
 
 ```bash
 # Create the dev environment (pytest, black, flake8, mypy, pre-commit) with pixi
-pixi install -e dev
-pixi shell -e dev
+pixi install -e gmc-dev
+pixi shell -e gmc-dev
 # (conda alternative: micromamba env create -f gmc_env.yml && pip install -e .)
 
 # Install ASP (Ames Stereo Pipeline)
@@ -56,13 +56,13 @@ Before submitting, ensure all tests pass:
 
 ```bash
 # Run all tests
-pixi run -e dev pytest tests/ -v
+pixi run -e gmc-dev pytest tests/ -v
 
 # Run specific test module
-pixi run -e dev pytest tests/core/test_session_layout.py
+pixi run -e gmc-dev pytest tests/core/test_session_layout.py
 
 # Run with coverage
-pixi run -e dev pytest tests/ --cov=geomulticorr --cov-report=html
+pixi run -e gmc-dev pytest tests/ --cov=geomulticorr --cov-report=html
 ```
 
 **Add tests for new features.** Our test baseline: **1564 tests, ~1563 passing**. See `tests/` for structure and patterns.

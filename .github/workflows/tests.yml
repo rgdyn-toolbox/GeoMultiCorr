@@ -19,7 +19,7 @@ jobs:
       # pixi.lock pins the conda and PyPI packages; --locked fails if pixi.toml and the lock disagree.
       - uses: prefix-dev/setup-pixi@v0.11.4
         with:
-          environments: dev
+          environments: gmc-dev
           locked: true
           cache: true
 
@@ -33,7 +33,7 @@ jobs:
       - name: Tests with coverage
         env:
           GMC_REQUIRE_DATA: "1"
-        run: pixi run --locked -e dev pytest tests/ --cov=geomulticorr --cov-report=xml -q
+        run: pixi run --locked -e gmc-dev pytest tests/ --cov=geomulticorr --cov-report=xml -q
 
       - name: Coveralls
         uses: coverallsapp/github-action@v2

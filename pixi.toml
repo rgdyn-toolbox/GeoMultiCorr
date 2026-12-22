@@ -8,6 +8,10 @@ authors = ["cusicand <diego.cusicanqui@univ-grenoble-alpes.fr>"]
 [tasks]
 notebook = "jupyter lab"
 
+# ASP binaries: set ASP_HOME (e.g. in ~/.bashrc) to the unpacked ASP folder; see scripts/activate_asp.sh
+[activation]
+scripts = ["scripts/activate_asp.sh"]
+
 [dependencies]
 pip = "*"
 python = ">=3.12"
@@ -59,7 +63,7 @@ plutoprint = "*"
 # GeoMultiCorr itself, editable, in every environment
 geomulticorr = { path = ".", editable = true }
 
-# ---- dev tools: only in the "dev" environment ----
+# ---- dev tools: only in the "gmc-dev" environment ----
 [feature.dev.dependencies]
 pytest = "*"
 pytest-cov = "*"
@@ -73,7 +77,11 @@ test = "pytest tests -q"
 lint = "flake8 geomulticorr"
 
 # ---- environments ----
-# default = users, dev = users + dev tools; same solve for the shared packages
+# gmc-usr = users, gmc-dev = users + dev tools; same solve for the shared packages.
+# Pixi names allow only lowercase letters, digits and dashes (no underscore), and the
+# implicit "default" environment cannot be removed: it stays in the same solve group so
+# it never resolves differently. Do not install it: use -e gmc-usr or -e gmc-dev.
 [environments]
 default = { solve-group = "main" }
-dev = { features = ["dev"], solve-group = "main" }
+gmc-usr = { solve-group = "main" }
+gmc-dev = { features = ["dev"], solve-group = "main" }
