@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import time
 import pathlib
 import warnings
 from typing import Any, Callable, Iterator, Mapping, Sequence
@@ -94,6 +95,13 @@ from geomulticorr.core.console import (
 )
 
 from geomulticorr._logging import ALWAYS, logger
+from geomulticorr.core._batch_report import (
+    BatchWarnings,
+    first_items,
+    log_done,
+    log_failures,
+    log_skipped,
+)
 from geomulticorr._profiling import profile as gmc_profile
 from geomulticorr.utils._image_types import (
     ELEVATION_DIRNAME,
@@ -484,8 +492,8 @@ def _correct_one_pair(
         except Exception as plot_exc:
             logger.warning(f"Could not save corrected dashboard: {plot_exc}")
 
-    x_corr.save(str(ew_corr))
-    y_corr.save(str(ns_corr))
+    x_corr.to_file(str(ew_corr))
+    y_corr.to_file(str(ns_corr))
     rec["ew_corr"] = "[green]ok[/green]" if ew_corr.exists() else "[red]missing[/red]"
     rec["ns_corr"] = "[green]ok[/green]" if ns_corr.exists() else "[red]missing[/red]"
     pair_result = {"ew": ew_corr, "ns": ns_corr}
@@ -600,27 +608,6 @@ def open_gmc_session(
         target_directory_path = pathlib.Path(target_directory_path)
     # END if
     return Session(target_directory_path, epsg_code, empty_geodatabase, template)
-
-
-def _log_batch_failures(what: str, failures: list[tuple[str, str]]) -> None:
-    """Report the failed items of a batch loop once, after the loop (TO_DO/05 A.1).
-
-    Every failure goes to the file level (one line each); the console gets one
-    warning with the count and the first three, instead of one warning per item
-    scrolling the progress bar away.
-
-    :param what: What the loop measured, e.g. ``"Similarity"``.
-    :type what: str
-    :param failures: ``(item, error message)`` per failed item.
-    :type failures: list[tuple[str, str]]
-    """
-    if not failures:
-        return
-    for item, err in failures:
-        logger.file(f"{what} {item} failed: {err}")
-    head = "; ".join(f"{item}: {err}" for item, err in failures[:3])
-    more = f" (+{len(failures) - 3} more)" if len(failures) > 3 else ""
-    logger.warning(f"{what}: {len(failures)} failed: {head}{more}")
 
 
 def _effective_plan_row(pair, group: str, source: str, params: dict, rec: dict) -> dict:
@@ -2191,7 +2178,7 @@ class Session:
                         **report,
                     }
                 )
-        _log_batch_failures("Similarity", failures)
+        log_failures("Similarity", failures)
         columns = list(SIMILARITY_ID_COLUMNS) + list(sim_raster.REPORT_KEYS) + ["score"]
         new = pd.DataFrame(rows, columns=columns[:-1])
 
@@ -2543,8 +2530,8 @@ class Session:
                 except (OSError, ValueError, TypeError) as exc:
                     write_failures.append((name, str(exc)))
                 out.append((couple, name, block))
-        _log_batch_failures("Similarity after correlation", failures)
-        _log_batch_failures("Writing the similarity", write_failures)
+        log_failures("Similarity after correlation", failures)
+        log_failures("Writing the similarity", write_failures)
         if skipped:
             logger.info(
                 f"{skipped} pair(s) of '{pz_name}' have no stats JSON or -F.tif "
@@ -3529,6 +3516,7 @@ class Session:
         sensor_pattern = gmc_sensors.sensors(gmc_sensors.supported_sensors)
         written: list[pathlib.Path] = []
         summary_rows: list[dict] = []
+        existing: list[str] = []
 
         for src in files:
             # --- Detect sensor (filename first, then parent directory) ---
@@ -3559,7 +3547,7 @@ class Session:
 
             dest_path = dest_dir / thumb_name
             if dest_path.exists() and not overwrite:
-                logger.warning(f"Thumb already exists, skipping: {thumb_name}")
+                existing.append(thumb_name)
                 summary_rows.append(
                     {"src": src.name, "thumb": thumb_name, "status": "↷ skipped"}
                 )
@@ -3584,6 +3572,7 @@ class Session:
                 summary_rows, pz_name, print_summary=print_summary
             )
 
+        log_skipped("Thumb registration", "thumb already exists", existing)
         logger.success(
             f"Registered {len(written)} thumb(s) into pzone '{pz_name}'"
             + (" (geodatabase updated)." if register and written else ".")
@@ -3845,7 +3834,10 @@ class Session:
         if n:
             self._pairs.to_file(self.path_geodb, layer="Pairs")
             synced = list(metric_map) + list(extra_cols or {})
-            logger.save(f"Geodatabase updated: synced {synced} for {n} pair(s).")
+            logger.save(
+                f"Geodatabase updated: {len(synced)} stat column(s) for {n} pair(s)."
+            )
+            logger.debug(f"Columns synced: {', '.join(synced)}")
         return self._pairs
 
     def sync_raw_stats(
@@ -6451,8 +6443,10 @@ class Session:
                     f"{'dem' if image_type != 'opt' else 'opt'!r}) first"
                 )
 
-        logger.info(f"Map epsg : {georasters_map.crs}")
-        logger.info(f"Target resolution: {target_resolution} (EPSG:{self.epsg})")
+        logger.info(
+            f"Sieving {image_type!r} rasters to {target_resolution} m "
+            f"(bank {georasters_map.crs} → EPSG:{self.epsg})"
+        )
 
         written: dict[str, list[pathlib.Path]] = {}
 
@@ -6469,8 +6463,6 @@ class Session:
         for pz in self.get_pzones_overview().iloc:
             if pzone_filter is not None and pz["pz_name"] not in pzone_filter:
                 continue
-
-            logger.info(f"Pzone: {pz['pz_name']}")
 
             pz_vec = gu.Vector(
                 gpd.GeoDataFrame(
@@ -6563,7 +6555,9 @@ class Session:
             selection = georasters_map[
                 georasters_map["geometry"].intersects(pz["geometry"])
             ]
-            logger.info(f"Intersecting rasters: {len(selection)}")
+            logger.info(
+                f"Pzone '{pz['pz_name']}': {len(selection)} raster(s) intersect"
+            )
             if len(selection) == 0:
                 written[pz["pz_name"]] = []
                 continue
@@ -6579,6 +6573,7 @@ class Session:
                     return f"{pz['pz_name']}_{acq_date}_{sensor}{res_tag}.tif"
                 return f"{pz['pz_name']}_dem.tif"
 
+            no_data: list[str] = []
             with BatchProgress(len(groups), description="sieve_bulk") as bar:
                 for group_id, group in bar.track(enumerate(groups), key=_sieve_label):
                     acq_date = groups.index[group_id][0]
@@ -6647,7 +6642,7 @@ class Session:
                             logger.error(f"Error on {mosaic_path}: {e}")
 
                     if len(fully) == 0:
-                        logger.warning(f"No usable data for {thumb_name}")
+                        no_data.append(thumb_name)
                         _summary_rows.append(
                             {
                                 "name": thumb_name,
@@ -6702,6 +6697,7 @@ class Session:
                     del thumb, fully
 
             written[pz["pz_name"]] = pz_written
+            log_skipped(f"Sieving '{pz['pz_name']}'", "no usable data", no_data)
 
         if print_summary and _summary_rows:
             print_sieve_bulk_summary(
@@ -8121,6 +8117,7 @@ class Session:
         #: by reference: its "script" entry (the action) is set further down.
         effective_inputs: list[tuple] = []
 
+        changed_pairs: list[str] = []
         with BatchProgress(len(pairs), description="prepare_correlation") as bar:
             for pair in bar.track(pairs, key=lambda p: p.pa_key):
                 rec = {
@@ -8188,12 +8185,8 @@ class Session:
                         rec["script"] = "reused"
                         summary_rows.append(rec)
                         continue
-                    # ALWAYS: must stay visible through the bar's quiet().
-                    logger.info(
-                        f"{pair.pa_key}: correlation parameters changed — "
-                        f"regenerating the script and parameters file",
-                        extra=ALWAYS,
-                    )
+                    # Reported after the loop: a change must never be silent.
+                    changed_pairs.append(pair.pa_key)
 
                 # 4. Write correlation parameters settings file
                 asp.build_correlation_params(
@@ -8229,6 +8222,11 @@ class Session:
 
                 summary_rows.append(rec)
 
+        if changed_pairs:
+            logger.info(
+                f"{len(changed_pairs)} pair(s): correlation parameters changed — "
+                f"scripts and parameters files regenerated: {first_items(changed_pairs)}"
+            )
         print_prepare_correlation_summary(summary_rows, print_summary=print_summary)
 
         if write_plan:
@@ -8790,7 +8788,8 @@ class Session:
 
         summary_rows: list[dict] = []
 
-        # One header for the whole run, in place of 4-7 log lines per pair.
+        # One header for the whole run: per-pair messages are hidden (verbose=True
+        # shows them), problems are aggregated after the loop.
         # pa_path is <pzone>/image_correlation/<pa_key>/, so the parent differs
         # per pzone — report the pattern, not one pair's path.
         stats_dirs = sorted({str(p.pa_path.parent) for p in pairs})
@@ -8798,31 +8797,27 @@ class Session:
             stats_dirs[0] if len(stats_dirs) == 1 else f"{len(stats_dirs)} pzone dir(s)"
         )
 
-        logger.info(f"Extracting raw displacements — {len(pairs)} pair(s)")
-        logger.file(f"Extracting EW | NS | CC files → {where}/<pa_key>/")
-        logger.file(f"Pair stats file initialised: {where}/<pa_key>/<pa_key>.json")
-        if save_plot:
-            logger.save("Saving control plot: <pa_key>_raw_disp.jpg (one per pair)")
+        resampled = ""
         if target_resolution is not None:
-            grid = (
-                "explicit canonical grid"
-                if canonical_bounds is not None
-                else "per-pzone canonical grid"
+            grid = "explicit" if canonical_bounds is not None else "per-pzone"
+            resampled = (
+                f", resampled to {target_resolution} m ({resampling}, {grid} grid)"
             )
-            logger.settings(
-                f"Resampling EW | NS | CC to {target_resolution} m "
-                f"({resampling}, {grid})"
-            )
-        if not verbose:
-            logger.settings(
-                "Per-pair messages suppressed — pass verbose=True to show them"
-            )
+        logger.info(
+            f"Extracting raw displacements — {len(pairs)} pair(s){resampled} → {where}"
+        )
 
-        with BatchProgress(
-            len(pairs),
-            description="extract_pairs_raw_displacements",
-            verbose=verbose,
-        ) as bar:
+        t0 = time.monotonic()
+        no_disparity: list[str] = []
+        n_existing = n_failed = 0
+        with (
+            BatchWarnings("Extraction", enabled=not verbose) as notes,
+            BatchProgress(
+                len(pairs),
+                description="extract_pairs_raw_displacements",
+                verbose=verbose,
+            ) as bar,
+        ):
             for pair in bar.track(pairs, key=lambda p: p.pa_key):
                 rec = {
                     "pair": pair.pa_key,
@@ -8834,9 +8829,7 @@ class Session:
                 }
 
                 if not pair.pa_disparity_f_path.exists():
-                    logger.warning(
-                        f"Skipping '{pair.pa_key}' — disparity raster not found"
-                    )
+                    no_disparity.append(pair.pa_key)
                     rec["ew"] = rec["ns"] = rec["cc"] = "[red]no disparity[/red]"
                     results[pair.pa_key] = None
                     summary_rows.append(rec)
@@ -8856,6 +8849,7 @@ class Session:
                     rec["stats"] = (
                         "[dim]exists[/dim]" if pair.pa_stats_path.exists() else "—"
                     )
+                    n_existing += 1
                     results[pair.pa_key] = None
                     summary_rows.append(rec)
                     continue  # bar.track() advances on continue
@@ -8869,13 +8863,14 @@ class Session:
                     )
 
                 try:
-                    stats = pair.extract_raw_displacements(
-                        save_plot=save_plot,
-                        target_resolution=target_resolution,
-                        resampling=resampling,
-                        canonical_bounds=pair_cb,
-                        canonical_grid_size=pair_cs,
-                    )
+                    with notes.item():
+                        stats = pair.extract_raw_displacements(
+                            save_plot=save_plot,
+                            target_resolution=target_resolution,
+                            resampling=resampling,
+                            canonical_bounds=pair_cb,
+                            canonical_grid_size=pair_cs,
+                        )
                     results[pair.pa_key] = stats
                     rec["ew"] = (
                         "[green]ok[/green]"
@@ -8904,14 +8899,24 @@ class Session:
                     )
                 except Exception as exc:
                     logger.error(f"Failed for '{pair.pa_key}': {exc}")
+                    n_failed += 1
                     results[pair.pa_key] = None
                     rec["ew"] = rec["ns"] = rec["cc"] = f"[red]error[/red]"
                     rec["plot"] = rec["stats"] = "[red]error[/red]"
 
                 summary_rows.append(rec)
 
+        log_skipped("Extraction", "disparity raster not found", no_disparity)
         print_extract_displacements_summary(
             summary_rows, target_resolution, resampling, print_summary=print_summary
+        )
+        log_done(
+            "Extraction",
+            t0,
+            extracted=sum(v is not None for v in results.values()),
+            already_done=n_existing,
+            skipped=len(no_disparity),
+            failed=n_failed,
         )
 
         if sync_geodb:
@@ -9057,11 +9062,9 @@ class Session:
             if correction_pipeline is not None and moving_areas is not None
             else {}
         )
-        writes_masks = filter_pipeline is not None or any(
-            v is not None for v in pz_pipelines.values()
-        )
 
-        # One header for the whole run, in place of per-pair *and* per-step logs.
+        # One header for the whole run: per-pair and per-step messages are hidden
+        # (verbose=True shows them), problems are aggregated after the loop.
         filt_steps = (
             []
             if filter_pipeline is None
@@ -9083,38 +9086,23 @@ class Session:
 
         logger.info(f"Applying corrections — {len(pairs)} pair(s)")
         logger.settings(
-            "Filter pipeline     : "
+            "Filters: "
             + (" + ".join(type(s).__name__ for s in filt_steps) or "none")
-        )
-        logger.settings(
-            "Correction pipeline : "
+            + " | Corrections: "
             + (" → ".join(type(s).__name__ for s in corr_steps) or "none")
         )
-        logger.file(
-            "Writing per pair: <pa_key>-F_EW_corr.tif | <pa_key>-F_NS_corr.tif"
-            + (" | -F_EW_stable.tif | -F_NS_stable.tif" if writes_masks else "")
-        )
-        logger.file(
-            "Corrected stats appended to <pa_key>.json "
-            "(sections 'correction_stats' → 'final_corrected_stats')"
-        )
-        if save_plot:
-            logger.save(
-                f"Saving control plots: one per correction step "
-                f"(<pa_key>_NN_<Step>_disp.jpg) + a corrections dashboard "
-                f"(plot_level={plot_level!r}, preview_px={plot_opts['preview_px']}, "
-                f"dpi={plot_opts['dpi']})"
-            )
-        if not verbose:
-            logger.settings(
-                "Per-pair / per-step messages suppressed — pass verbose=True to show them"
-            )
 
-        with BatchProgress(
-            len(pairs),
-            description="apply_pairs_corrections",
-            verbose=verbose,
-        ) as bar:
+        t0 = time.monotonic()
+        no_input: list[str] = []
+        n_existing = n_failed = 0
+        with (
+            BatchWarnings("Corrections", enabled=not verbose) as notes,
+            BatchProgress(
+                len(pairs),
+                description="apply_pairs_corrections",
+                verbose=verbose,
+            ) as bar,
+        ):
             for pair in bar.track(pairs, key=lambda p: p.pa_key):
                 ew_corr = pair.pa_path / f"{pair.pa_key}-F_EW_corr.tif"
                 ns_corr = pair.pa_path / f"{pair.pa_key}-F_NS_corr.tif"
@@ -9131,9 +9119,7 @@ class Session:
                 }
 
                 if not pair.pa_ew_path.exists() or not pair.pa_ns_path.exists():
-                    logger.warning(
-                        f"Skipping '{pair.pa_key}' — EW/NS rasters not found"
-                    )
+                    no_input.append(pair.pa_key)
                     rec["ew_corr"] = rec["ns_corr"] = "[red]no input[/red]"
                     results[pair.pa_key] = None
                     summary_rows.append(rec)
@@ -9152,24 +9138,27 @@ class Session:
                         "[dim]exists[/dim]"
                     )
                     rec["ew_corr"] = rec["ns_corr"] = "[dim]exists[/dim]"
+                    n_existing += 1
                     results[pair.pa_key] = None
                     summary_rows.append(rec)
                     continue  # bar.track() advances on continue
 
                 try:
-                    results[pair.pa_key] = _correct_one_pair(
-                        pair,
-                        rec,
-                        fp=fp,
-                        correction_pipeline=correction_pipeline,
-                        kwargs=kwargs,
-                        save_plot=save_plot,
-                        plot_opts=plot_opts,
-                        ew_corr=ew_corr,
-                        ns_corr=ns_corr,
-                    )
+                    with notes.item():
+                        results[pair.pa_key] = _correct_one_pair(
+                            pair,
+                            rec,
+                            fp=fp,
+                            correction_pipeline=correction_pipeline,
+                            kwargs=kwargs,
+                            save_plot=save_plot,
+                            plot_opts=plot_opts,
+                            ew_corr=ew_corr,
+                            ns_corr=ns_corr,
+                        )
                 except Exception as exc:
                     logger.error(f"Failed for '{pair.pa_key}': {exc}")
+                    n_failed += 1
                     rec["ew_corr"] = rec["ns_corr"] = "[red]error[/red]"
                     results[pair.pa_key] = None
                 finally:
@@ -9179,7 +9168,16 @@ class Session:
 
                 summary_rows.append(rec)
 
+        log_skipped("Corrections", "EW/NS rasters not found", no_input)
         print_apply_corrections_summary(summary_rows, print_summary=print_summary)
+        log_done(
+            "Corrections",
+            t0,
+            corrected=sum(bool(v) for v in results.values()),
+            already_done=n_existing,
+            skipped=len(no_input),
+            failed=n_failed,
+        )
 
         if sync_geodb and correction_pipeline is not None:
             steps = (
@@ -9252,20 +9250,28 @@ class Session:
         logger.info(
             f"Writing derived rasters ({', '.join(names)}) — {len(pairs)} pair(s)"
         )
-        with BatchProgress(
-            len(pairs), description="write_derived_rasters", verbose=verbose
-        ) as bar:
+        t0 = time.monotonic()
+        no_maps: list[str] = []
+        n_failed = 0
+        with (
+            BatchWarnings("Derived rasters", enabled=not verbose) as notes,
+            BatchProgress(
+                len(pairs), description="write_derived_rasters", verbose=verbose
+            ) as bar,
+        ):
             for pair in bar.track(pairs, key=lambda p: p.pa_key):
                 rec = {"pair": pair.pa_key}
                 if not (
                     pair.pa_ew_corr_path.exists() and pair.pa_ns_corr_path.exists()
                 ):
                     rec.update({p: "[red]no corrected maps[/red]" for p in names})
+                    no_maps.append(pair.pa_key)
                     results[pair.pa_key] = None
                     rows.append(rec)
                     continue
                 try:
-                    written = pair.write_derived(names, overwrite=overwrite)
+                    with notes.item():
+                        written = pair.write_derived(names, overwrite=overwrite)
                     for product in names:
                         rec[product] = (
                             "[green]written[/green]"
@@ -9276,12 +9282,22 @@ class Session:
                 except Exception as exc:
                     logger.error(f"Derived rasters failed for '{pair.pa_key}': {exc}")
                     rec.update({p: "[red]error[/red]" for p in names})
+                    n_failed += 1
                     results[pair.pa_key] = None
                 finally:
                     _release_memory()
                 rows.append(rec)
 
+        log_skipped("Derived rasters", "no corrected maps", no_maps)
         print_derived_rasters_summary(rows, names, print_summary=print_summary)
+        log_done(
+            "Derived rasters",
+            t0,
+            written=sum(bool(v) for v in results.values()),
+            already_done=sum(v == {} for v in results.values()),
+            skipped=len(no_maps),
+            failed=n_failed,
+        )
         return results
 
     def _with_moving_areas(self, filter_pipeline, moving_areas, pz_names) -> dict:
