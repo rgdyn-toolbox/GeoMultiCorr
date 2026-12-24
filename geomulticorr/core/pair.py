@@ -1030,7 +1030,18 @@ status    : {self.pa_status}
         ), f"Disparity raster not found: {self.pa_disparity_f_path}"
 
         # 1. Split bands from -F.tif
-        r = gu.Raster(str(self.pa_disparity_f_path), nodata=0.0)
+        # ASP writes 0 where there is no match but does not tag it as nodata: mask
+        # it here, before geoutils does it with one UserWarning per pair.
+        f = gu.Raster(str(self.pa_disparity_f_path), load_data=True)
+        r = gu.Raster.from_array(
+            np.ma.masked_equal(f.data, 0.0),
+            transform=f.transform,
+            crs=f.crs,
+            nodata=0.0,
+            area_or_point=f.area_or_point,
+            tags=f.tags,
+        )
+        del f
         xDisp_px, yDisp_px, _ = r.split_bands(copy=True)
 
         # 2. Convert pixels → metres; NS sign convention (ASP uses UL-corner reference)
@@ -1093,10 +1104,11 @@ status    : {self.pa_status}
                             bounds=canonical_bounds,
                             grid_size=canonical_grid_size,
                             resampling=resampling,
+                            silent=True,  # already on that grid: nothing to do
                         )
                     else:
                         r_resampled = r.reproject(
-                            res=target_resolution, resampling=resampling
+                            res=target_resolution, resampling=resampling, silent=True
                         )
                     r_resampled.to_file(str(path), dtype=out_dtype, nodata=out_nodata)
             logger.info(

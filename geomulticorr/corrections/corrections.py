@@ -130,6 +130,11 @@ class BaseCorrection(ABC):
         :returns: A new raster with the same georeferencing as *reference*.
         :rtype: geoutils.Raster
         """
+        nodata = getattr(reference, "nodata", None)
+        if nodata is not None:
+            # A value equal to nodata (0) cannot be stored. geoutils masks it too,
+            # but with one UserWarning per raster.
+            new_ma = ma.masked_equal(new_ma, nodata, copy=False)
         return reference.copy(new_array=new_ma)
 
     # END def
