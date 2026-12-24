@@ -709,8 +709,8 @@ class ASP:
         removed: list[Path] = []
         for f in cls._intermediate_files(asp_dir, pair.pa_key):
             if dry_run:
-                # One line per file goes to the file level, never info: batch
-                # callers log a single total (TO_DO/05 A.2).
+                # Shown when called on one pair; batch callers hide it with
+                # quiet() and log a single total (TO_DO/05 A.2).
                 logger.file(f"DRY RUN — would delete: {f.name}")
             else:
                 f.unlink()

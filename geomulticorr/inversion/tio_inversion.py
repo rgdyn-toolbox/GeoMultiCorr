@@ -56,10 +56,11 @@ import numpy as np
 import rasterio
 import geoutils as gu
 
+from geomulticorr.core._batch_report import first_items, log_failures
 from geomulticorr.core.console import BatchProgress, print_tio_export_summary
 from geomulticorr.corrections.masks import as_pipeline
 from geomulticorr.stats import load_pair_stats
-from geomulticorr._logging import logger
+from geomulticorr._logging import logger, quiet
 from geomulticorr._profiling import profile as gmc_profile
 from geomulticorr.inversion.pytio.config import TIOConfig, input_tio_text
 from geomulticorr.utils._weights_frame import (
@@ -1063,8 +1064,8 @@ class TIOInversion:
         stem = self._pair_bin_stem(pair)
         ew_path = self.inversion_dir / "corrected" / f"{stem}_EW.tif"
         ns_path = self.inversion_dir / "corrected" / f"{stem}_NS.tif"
-        xDisp.save(str(ew_path))
-        yDisp.save(str(ns_path))
+        xDisp.to_file(str(ew_path))
+        yDisp.to_file(str(ns_path))
         return ew_path, ns_path
 
     def _make_executable(self, path: Path) -> None:
@@ -1288,7 +1289,7 @@ class TIOInversion:
         ew = gu.Raster(str(ew_tif))
         ns = gu.Raster(str(ns_tif))
         magn = (ew**2 + ns**2) ** 0.5
-        magn.save(str(out_tif))
+        magn.to_file(str(out_tif))
         return out_tif
 
     # ── TIO text files ────────────────────────────────────────────────────────
@@ -1394,14 +1395,12 @@ class TIOInversion:
         ns_nmads: list[float] = []
         ccs: list[float] = []
         dts: list[float] = []
+        no_stats: list[str] = []
         for pair in self.pairs:
             try:
                 js = load_pair_stats(pair)
             except FileNotFoundError:
-                logger.warning(
-                    f"[quality weight] no stats for {pair.pa_key} — "
-                    "NMAD/CC treated as neutral"
-                )
+                no_stats.append(pair.pa_key)
                 js = {}
             block = js.get("final_corrected_stats") or js.get("raw_corr_stats", {})
             ew_nmads.append(_num(block.get("ew", {}).get("nmad", float("nan"))))
@@ -1413,6 +1412,11 @@ class TIOInversion:
             )
             ccs.append(_num(cc))
             dts.append(float(pair.pa_dt_days))
+        if no_stats:
+            logger.warning(
+                f"[quality weight] no stats for {len(no_stats)} pair(s), NMAD/CC "
+                f"treated as neutral: {first_items(no_stats)}"
+            )
 
         self._quality_metrics = (ew_nmads, ns_nmads, ccs, dts)
         return self._quality_metrics
@@ -1897,6 +1901,7 @@ class TIOInversion:
             if weight_mode in ("quality", "quality_spatial")
             else weight_mode
         )
+        failures: list[tuple[str, str]] = []
         for pair, ew, ns in zip(self.pairs, w_ew, w_ns):
             try:
                 gmc_stats.save_pair_weight(
@@ -1908,9 +1913,8 @@ class TIOInversion:
                     params={"weight_mode": weight_mode},
                 )
             except Exception as exc:  # never let a bad JSON abort the write
-                logger.warning(
-                    f"[weight sync] could not save weight for {pair.pa_key}: {exc}"
-                )
+                failures.append((pair.pa_key, str(exc)))
+        log_failures("[weight sync] saving the pair weights", failures)
         try:
             self.session.sync_pairs_weights(self.pairs)
         except Exception as exc:
@@ -2646,12 +2650,13 @@ class TIOInversion:
 
         good: list = []
         bad: list = []
+        no_stats: list[str] = []
 
         for pair in self.pairs:
             try:
                 stats = load_pair_stats(pair)
             except FileNotFoundError:
-                logger.warning(f"[NMAD filter] no stats for {pair.pa_key} — keeping")
+                no_stats.append(pair.pa_key)
                 good.append(pair)
                 continue
 
@@ -2679,6 +2684,11 @@ class TIOInversion:
             else:
                 bad.append(pair)
 
+        if no_stats:
+            logger.warning(
+                f"[NMAD filter] no stats for {len(no_stats)} pair(s), kept: "
+                f"{first_items(no_stats)}"
+            )
         self.pairs = good
         self._image_dates = None
         # per-pair metrics are indexed positionally against self.pairs
@@ -2934,34 +2944,19 @@ class TIOInversion:
             f"TIO ── preparing '{self.inversion_name}' — "
             f"{len(self.pairs)} pair(s), {len(self.image_dates)} image(s)"
         )
-        logger.folder(f"Creating directory tree → {self.inversion_dir}")
-        logger.file("Writing 'binary/File_info.rsc'")
-        logger.file(
-            "Exporting each pair to ENVI Float32 binary → "
-            "binary/{yyyymmdd1}_{yyyymmdd2}_{EW|NS}"
-        )
-        logger.file("Linking exports → inverse_{EW,NS}/LN_DATA/{d1}-{d2}.r4")
         logger.settings(
             "Pair weighting: "
             f"{weight_mode or ('explicit' if weights is not None else 'uniform')}"
-        )
-        logger.settings(
-            f"Solver: weight_mode={self.solver.weight_mode!r} (input_tio iponder="
+            f" | Solver: weight_mode={self.solver.weight_mode!r} (input_tio iponder="
             f"{self.solver.iponder}), gamma={self.solver.gamma:g}, scheme={self.solver.scheme}, "
             f"reweight_iterations={self.solver.reweight_iterations}"
-        )
-        logger.settings(
-            f"Launch target: {mode}"
+            f" | Launch: {mode}"
             + (
                 ""
                 if cluster is None
                 else f" ({nodes} node(s), {cores} core(s), walltime {walltime})"
             )
         )
-        if not verbose:
-            logger.settings(
-                "Per-pair export messages suppressed — pass verbose=True to show them"
-            )
 
         # The inversion measures only what a pair links. Say so *before* the
         # export loop when the network is in pieces — the solver will not.
@@ -3027,15 +3022,18 @@ class TIOInversion:
             cc_gamma=cc_gamma,
             sensor_weights=sensor_weights,
         )
-        written_weights = self.write_liste_couple(
-            **weight_params,
-            weights=weights,
-            sync_geodb=sync_geodb,
-        )
-        self.write_input_tio()
-        self.write_launch_script(
-            cluster=cluster, nodes=nodes, cores=cores, walltime=walltime
-        )
+        # Each writer announces its file when called on its own; here the closing
+        # line covers them all.
+        with quiet(enabled=not verbose):
+            written_weights = self.write_liste_couple(
+                **weight_params,
+                weights=weights,
+                sync_geodb=sync_geodb,
+            )
+            self.write_input_tio()
+            self.write_launch_script(
+                cluster=cluster, nodes=nodes, cores=cores, walltime=walltime
+            )
 
         # After write_launch_script, so self.cluster and the launch profile are
         # set. Wrapped: this is a trace, and losing it must never cost an
@@ -3050,14 +3048,17 @@ class TIOInversion:
                 getattr(self, "_last_weights_params", None) or weight_params
             )
         try:
-            self.write_run_parameters(
-                res_mode, res_combine, source, weight_params, written_weights
-            )
+            with quiet(enabled=not verbose):
+                self.write_run_parameters(
+                    res_mode, res_combine, source, weight_params, written_weights
+                )
         except Exception as exc:
             logger.warning(f"[run parameters] could not write the trace: {exc}")
 
-        logger.info(f"TIO input files written to inverse_EW/ and inverse_NS/")
-        logger.info(f"TIO ── ready. Call inv.launch(mode='{mode}').")
+        logger.info(
+            f"TIO ── ready: inputs, launch scripts and run parameters written to "
+            f"inverse_EW/ and inverse_NS/. Call inv.launch(mode='{mode}')."
+        )
 
     def prepare(self, *args, **kwargs) -> None:
         """Deprecated alias for :meth:`prepare_inversion`.
@@ -3392,32 +3393,38 @@ class TIOInversion:
                     )
                 continue
 
-            logger.info(f"post_process ── converting {len(tot_files)} TOT files [{d}]")
+            n_existing = 0
             for tot in tot_files:
                 date = tot.stem.replace("TOT_", "")
                 out = self._tot_tif_name(inv_dir, date, d)
                 if not overwrite and out.exists():
-                    logger.info(f"  {out.name} already exists, skipping")
+                    n_existing += 1
                     tifs[d][date] = out
                     continue
                 self._tot_to_geotiff(tot, ref_path, direction=d)
                 tifs[d][date] = out
-                logger.file(f"  {out.name}")
+                logger.debug(f"Converted {out.name}")
+            logger.info(
+                f"post_process ── {d}: {len(tot_files) - n_existing} TOT file(s) "
+                f"converted, {n_existing} already there"
+            )
 
         # Magnitude only when both directions are available
         if direction == "both":
             magn_dir = self.inversion_dir / "inverse_magn"
             magn_dir.mkdir(parents=True, exist_ok=True)
             common_dates = sorted(set(tifs["EW"]) & set(tifs["NS"]))
-            logger.info(
-                f"post_process ── computing magnitude for {len(common_dates)} dates"
-            )
+            n_existing = 0
             for date in common_dates:
                 out = self._tot_tif_name(magn_dir, date, "magn")
                 if not overwrite and out.exists():
-                    logger.info(f"  {out.name} already exists, skipping")
+                    n_existing += 1
                     continue
                 self._compute_magnitude(tifs["EW"][date], tifs["NS"][date], out)
-                logger.file(f"  magnitude: {out.name}")
+                logger.debug(f"Magnitude written: {out.name}")
+            logger.info(
+                f"post_process ── magnitude: {len(common_dates) - n_existing} date(s) "
+                f"computed, {n_existing} already there"
+            )
 
         logger.info("post_process ── done.")

@@ -102,7 +102,8 @@ def compute_shift(
     :type fit_mask: np.ndarray
     :param stat: Statistic to compute — ``'median'`` or ``'mean'``.
     :type stat: str
-    :returns: Scalar shift in the same units as *band_ma*.
+    :returns: Scalar shift in the same units as *band_ma*; NaN without any
+        stable valid pixel.
     :rtype: float
 
     Example::
@@ -118,6 +119,8 @@ def compute_shift(
         band_ma.data,
         mask=np.ma.getmaskarray(band_ma) | ~fit_mask,
     )
+    if stable.count() == 0:
+        return float("nan")
     return float(ma.median(stable) if stat == "median" else ma.mean(stable))
 
 

@@ -450,6 +450,8 @@ def get_rounded_limits(
     lim = float(np.percentile(np.abs(arr), 95))
     if round_to is None:
         return lim
+    if lim == 0:  # a pair without any valid pixel: vmin == vmax cannot be drawn
+        return float(round_to)
     return float(np.ceil(lim / round_to) * round_to)
 
 
@@ -492,9 +494,12 @@ def _preview(raster: gu.Raster, target_px: int | None = PLOT_PREVIEW_PX) -> gu.R
     k = _preview_stride(raster.shape, target_px)
     if k == 1:
         return raster
+    t = raster.transform
     return gu.Raster.from_array(
         raster.data[::k, ::k],
-        transform=raster.transform * Affine.scale(k, k),
+        # t * Affine.scale(k), written out: affine 3 deprecates "*" between
+        # transforms and affine 2 has no "@".
+        transform=Affine(t.a * k, t.b * k, t.c, t.d * k, t.e * k, t.f),
         crs=raster.crs,
         nodata=raster.nodata,
     )
@@ -782,7 +787,8 @@ def plot_show_raw_results(
         gridsize=hexbin_gridsize,
         cmap=hexbin_cmap,
         mincnt=1,
-        bins="log" if hexbin_log_scale else None,
+        # a log scale has no limits when no pixel is valid
+        bins="log" if hexbin_log_scale and x_flat.size else None,
     )
     ellipse = Ellipse(
         (0, 0),
@@ -954,7 +960,8 @@ def plot_show_corrected_results(
         gridsize=hexbin_gridsize,
         cmap=hexbin_cmap,
         mincnt=1,
-        bins="log" if hexbin_log_scale else None,
+        # a log scale has no limits when no pixel is valid
+        bins="log" if hexbin_log_scale and x_flat.size else None,
     )
     ellipse = Ellipse(
         (0, 0),

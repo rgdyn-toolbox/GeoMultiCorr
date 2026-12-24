@@ -199,11 +199,9 @@ def compute_raster_stats(
     else:
         raw = np.array(r.data[band - 1], dtype=float)
 
-    # Mask nodata / fill_value if the array is masked
-    if np.ma.is_masked(raw):
-        arr = raw.filled(np.nan)
-    else:
-        arr = raw
+    # Plain ndarray with NaN for nodata. Also when nothing is masked: numpy warns
+    # about median/percentile on any MaskedArray.
+    arr = np.ma.filled(raw, np.nan)
 
     count_total = int(arr.size)
     finite_mask = np.isfinite(arr)
