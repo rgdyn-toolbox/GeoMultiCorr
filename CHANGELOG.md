@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.9.5] — 2026-12-26
+
+### Added
+- `core/_batch_report.py`: shared console output of the batch methods. `log_skipped` and
+  `log_failures` print one warning with the count and the first items, `log_done` prints the
+  closing line (duration and counts), and `BatchWarnings` counts the Python warnings raised per
+  item and shows them as one line per batch. It respects the user's warning filters and `-W error`.
+- `tests/core/test_batch_report.py`: 18 tests, with extraction and corrections run on a synthetic
+  project that has a normal pair, a pair without any valid pixel and missing pairs.
+
+### Changed
+- **Batch methods print their main steps only.** `extract_pairs_raw_displacements`,
+  `apply_pairs_corrections` and `write_derived_rasters` print a start line, the progress bar
+  (unchanged), one warning for all the skipped pairs, and an end line such as
+  `Extraction done in 0:11 — 3 extracted, 2 skipped`. The summary tables are unchanged, and
+  `verbose=True` still shows the per-pair messages.
+- `TIOInversion.prepare_inversion` prints its settings on one line and one closing line instead of
+  one line per written file; `post_process` prints counts instead of one line per date. Pairs
+  without stats (quality weights, NMAD filter) and weights that could not be saved give one
+  warning each time, not one per pair.
+- `sieve_bulk`, `register_existing_thumbs`, `prepare_pairs_correlation` and the stat columns
+  sync report skipped or changed items once, after the loop.
+- The full list of failed items of a batch goes to the debug level. The file level used since
+  0.9.3 also prints on the console.
+
+### Fixed
+- **A pair without any valid pixel no longer fails in extraction** with "Invalid vmin or vmax": its
+  figure is drawn with empty panels, and `apply_pairs_corrections` refuses the pair with "Too few
+  valid/stable pixels". `compute_shift` returns NaN when there is no stable valid pixel.
+- Python warnings of extraction, corrections and statistics are fixed at the source: the zeros ASP
+  writes where it found no match are masked when `-F.tif` is read, values equal to nodata are
+  masked before a corrected raster is built, statistics no longer pass masked arrays to
+  `np.median`/`np.percentile`, and the deprecated `Raster.save` is replaced by `to_file`. The
+  output rasters and statistics do not change.
+
 ## [0.9.4] — 2026-12-22
 
 ### Added
