@@ -325,7 +325,7 @@ def _correct_one_pair(
             mask when requested), or None.
         correction_pipeline: A ``CorrectionPipeline``, a single correction, or None.
         kwargs: Extra keywords forwarded to the masks and the corrections.
-        save_plot: Write the per-step figures and the dashboard.
+        save_plot: Write the per-step figures and the final ones.
         plot_opts: One entry of :data:`PLOT_LEVELS`.
         ew_corr, ns_corr: Output paths of the corrected rasters.
 
@@ -346,6 +346,9 @@ def _correct_one_pair(
 
     x_raw = gu.Raster(str(pair.pa_ew_path), nodata=0)
     y_raw = gu.Raster(str(pair.pa_ns_path), nodata=0)
+    # The final figure is drawn at the scale of the raw one: keep that number,
+    # not the raw maps, which are released as soon as they are masked.
+    raw_vlim = _raw_vlim(x_raw, y_raw) if save_plot else None
 
     # Auto-inject cc= from the pair folder if not already provided
     pair_kwargs = dict(kwargs)
@@ -471,26 +474,17 @@ def _correct_one_pair(
         "[green]ok[/green]" if pair.pa_stats_path.exists() else "[red]missing[/red]"
     )
 
-    # Optional corrected-map dashboard (final state + stable areas)
     if save_plot:
-        try:
-            from geomulticorr.utils.gmc_functions import plot_show_corrected_results
-
-            fig = plot_show_corrected_results(
-                x_corr,
-                y_corr,
-                pair_kwargs.get("cc"),
-                x_stable=x_stable,
-                y_stable=y_stable,
-                fig_name=pair.pa_key,
-                preview_px=plot_opts["preview_px"],
-                hexbin_gridsize=plot_opts["hexbin_gridsize"],
-            )
-            plot_path = pair.pa_path / f"{pair.pa_key}_corrections_disp.jpg"
-            _save_and_close(fig, plot_path, plot_opts["dpi"])
-            del fig
-        except Exception as plot_exc:
-            logger.warning(f"Could not save corrected dashboard: {plot_exc}")
+        _save_final_figures(
+            pair,
+            x_corr,
+            y_corr,
+            pair_kwargs.get("cc"),
+            stable=stable,
+            nmad_stable=nmad_stable,
+            vlim=raw_vlim,
+            plot_opts=plot_opts,
+        )
 
     x_corr.to_file(str(ew_corr))
     y_corr.to_file(str(ns_corr))
@@ -511,6 +505,73 @@ def _correct_one_pair(
             )
 
     return pair_result
+
+
+def _raw_vlim(x_raw, y_raw) -> float | None:
+    """Colour limit of the raw figure, or None: a figure must never cost the pair."""
+    from geomulticorr.utils.gmc_functions import shared_disp_limit
+
+    try:
+        return shared_disp_limit(x_raw, y_raw)
+    except Exception as exc:
+        logger.warning(f"Could not compute the raw colour limits: {exc}")
+        return None
+
+
+def _save_final_figures(
+    pair, x_corr, y_corr, cc, *, stable, nmad_stable, vlim, plot_opts
+) -> None:
+    """Write ``<pa_key>_final_disp.jpg`` and the ``_corrections_disp.jpg`` dashboard.
+
+    A failure is logged and never costs the corrected rasters.
+    """
+    from geomulticorr.utils.gmc_functions import (
+        plot_show_corrected_results,
+        plot_show_final_results,
+    )
+
+    common = {
+        "fig_name": pair.pa_key,
+        "preview_px": plot_opts["preview_px"],
+        "hexbin_gridsize": plot_opts["hexbin_gridsize"],
+    }
+    try:
+        if nmad_stable:
+            where, raw, corr = "stable ground", nmad_stable["raw"], nmad_stable["corr"]
+        else:
+            stats = gmc_stats.load_pair_stats(pair)
+            where = "all pixels"
+            raw = stats.get("raw_corr_stats")
+            corr = stats.get("final_corrected_stats")
+        nmad_text = (
+            f"NMAD raw → corrected, {where} (m): "
+            f"EW {_nmad_before_after(raw, corr, 'ew')}  |  "
+            f"NS {_nmad_before_after(raw, corr, 'ns')}"
+        )
+        fig = plot_show_final_results(
+            x_corr,
+            y_corr,
+            cc,
+            vlim=vlim,
+            nmad_text=nmad_text,
+            **common,
+        )
+        _save_and_close(
+            fig, pair.pa_path / f"{pair.pa_key}_final_disp.jpg", plot_opts["dpi"]
+        )
+    except Exception as exc:
+        logger.warning(f"Could not save the final figure: {exc}")
+
+    try:
+        x_stable, y_stable = stable or (None, None)
+        fig = plot_show_corrected_results(
+            x_corr, y_corr, cc, x_stable=x_stable, y_stable=y_stable, **common
+        )
+        _save_and_close(
+            fig, pair.pa_path / f"{pair.pa_key}_corrections_disp.jpg", plot_opts["dpi"]
+        )
+    except Exception as exc:
+        logger.warning(f"Could not save corrected dashboard: {exc}")
 
 
 def _nmad_before_after(raw: dict | None, corr: dict | None, comp: str) -> str:
@@ -8982,7 +9043,10 @@ class Session:
                 Pairs corrected before the stable-ground masks were persisted
                 are re-processed regardless when a *filter_pipeline* is given,
                 so their ``*EW_stable``/``*NS_stable`` files get written.
-            save_plot: Save a before/after control figure for each pair.
+            save_plot: Save, for each pair, one before/after figure per step,
+                ``<pa_key>_final_disp.jpg`` (the corrected maps in the layout
+                and at the colour scale of the raw figure) and the dashboard
+                ``<pa_key>_corrections_disp.jpg`` (own, tighter scale).
             plot_level: Rendering cost of those figures — ``"light"`` (default)
                 decimates rasters to 1400 px on the long axis, uses a 200-bin
                 hexbin and writes at 110 dpi; ``"full"`` renders at native
