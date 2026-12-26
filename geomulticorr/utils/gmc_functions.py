@@ -287,6 +287,10 @@ def _draw_histogram_on_ax(
 ) -> list:
     """Draw histograms with stat annotations on an existing axis.
 
+    All the arrays share the same *bins* bars, which cover the visible range
+    (*xlim*, by default the 1st-99th percentiles). The statistics use every
+    finite value, including those outside that range.
+
     Returns stats_list (one dict per input array).
     """
     if error_metrics is None:
@@ -300,17 +304,6 @@ def _draw_histogram_on_ax(
     cmap_fn = plt.get_cmap("brg_r")
     color_cycle = [cmap_fn(v) for v in np.linspace(0.15, 1.0, max(len(clean), 1))]
 
-    for i, (arr, key) in enumerate(zip(clean, array_keys)):
-        finite = arr[np.isfinite(arr)]
-        ax.hist(
-            finite,
-            bins=bins,
-            edgecolor="none",
-            alpha=alpha,
-            label=key,
-            color=color_cycle[i],
-        )
-
     if xlim is not None:
         ax.set_xlim(*xlim)
     else:
@@ -318,23 +311,30 @@ def _draw_histogram_on_ax(
         if vals.size > 0:
             low, up = np.percentile(vals, [1, 99])
             if symmetric_xlim:
-                lim = max(abs(low), abs(up))
+                lim = max(abs(low), abs(up)) or 1.0  # every value may be 0
                 ax.set_xlim(-lim, lim)
             else:
                 ax.set_xlim(low, up)
 
+    # The same bars for every array, spread over the visible range: bars of
+    # different widths have heights that cannot be compared.
+    edges = np.linspace(*ax.get_xlim(), bins + 1)
+    top = 0
+    for i, (arr, key) in enumerate(zip(clean, array_keys)):
+        counts, _, _ = ax.hist(
+            arr[np.isfinite(arr)],
+            bins=edges,
+            edgecolor="none",
+            alpha=alpha,
+            label=key,
+            color=color_cycle[i],
+        )
+        top = max(top, counts.max())
+
     if ylim is not None:
         ax.set_ylim(*ylim)
-    else:
-        all_counts = []
-        for arr in clean:
-            finite = arr[np.isfinite(arr)]
-            if finite.size > 0:
-                counts, _ = np.histogram(finite, bins=bins)
-                all_counts.append(counts)
-        if all_counts:
-            up = np.percentile(np.concatenate(all_counts), 99)
-            ax.set_ylim(0, up)
+    elif top > 0:
+        ax.set_ylim(0, 1.35 * top)  # room for the annotation boxes
 
     # Annotation positioning: top-left for index 0, top-right for index 1
     ANCHORS = [
@@ -392,7 +392,7 @@ def plot_diff_histogram(
     alpha : float
         Histogram bar transparency.
     bins : int
-        Number of histogram bins.
+        Number of histogram bins over the visible range, common to all arrays.
     cmap : str, optional
         Colormap to use for histogram bars (color sampled at array median).
     cmaps : list of str, optional
@@ -439,11 +439,7 @@ def get_rounded_limits(
         round_to: If given, round the limit *up* to the nearest multiple of this value.
                   If ``None`` (default), return the raw 95th-percentile value.
     """
-    arr = np.asarray(raster.data)
-    if np.ma.is_masked(arr):
-        arr = arr.compressed()
-    else:
-        arr = arr.ravel()
+    arr = np.ma.compressed(raster.data)  # masked (nodata) pixels must not count
     arr = arr[np.isfinite(arr)]
     if arr.size == 0:
         return float(round_to) if round_to is not None else 0.0
@@ -686,6 +682,184 @@ def _draw_disp_vs_predictor_on_ax(
     ax.grid(alpha=0.3)
 
 
+def shared_disp_limit(
+    xDisp, yDisp, round_to: float = 1, preview_px: int | None = PLOT_PREVIEW_PX
+) -> float:
+    """Colour limit (m) common to the EW and NS maps of one pair.
+
+    The larger of the two 95th percentiles of the absolute displacement,
+    rounded up to a multiple of *round_to*. The raw figure uses it; pass the
+    value obtained from the raw maps as ``vlim`` to
+    :func:`plot_show_final_results` to compare both figures at the same scale.
+
+    :param xDisp: EW displacement raster.
+    :param yDisp: NS displacement raster.
+    :param round_to: Rounding step, in metres.
+    :param preview_px: Decimation applied first, as in the figures.
+    :returns: The limit; the maps are drawn over ``[-limit, limit]``.
+    :rtype: float
+    """
+    return max(
+        get_rounded_limits(_preview(r, preview_px), round_to=round_to)
+        for r in (xDisp, yDisp)
+    )
+
+
+def _draw_disp_hist_on_ax(ax, xDisp, yDisp, *, title: str, xlim=None) -> None:
+    """Draw the EW and NS histograms of one pair, with their NMAD and median."""
+    _draw_histogram_on_ax(ax, [xDisp.data, yDisp.data], ["xDisp", "yDisp"], xlim=xlim)
+    ax.set_title(title)
+    ax.set_xlabel("Displacement (m)")
+    ax.set_ylabel("Pixel count")
+
+
+def _draw_disp_density_on_ax(
+    ax,
+    xDisp,
+    yDisp,
+    vlim_x: float,
+    vlim_y: float,
+    *,
+    title: str,
+    gridsize: int,
+    cmap: str,
+    nmad_multiplier: float,
+    log_scale: bool,
+    like: dict | None = None,
+) -> dict:
+    """Draw the EW-vs-NS density (hexbin), its NMAD ellipse and its colorbar.
+
+    *like* is the dict returned for another panel: its cells and colour scale
+    are reused, so that the pixel counts of the two panels can be compared.
+
+    :returns: ``{"nmad_ew", "nmad_ns", "extent", "clim"}``; the NMAD is that of
+        the drawn pixels (display quality), ``extent`` and ``clim`` are ``None``
+        when no pixel is valid.
+    :rtype: dict
+    """
+    x_flat = np.ma.filled(xDisp.data, np.nan).ravel()
+    y_flat = np.ma.filled(yDisp.data, np.nan).ravel()
+    valid = np.isfinite(x_flat) & np.isfinite(y_flat)
+    x_flat, y_flat = x_flat[valid], y_flat[valid]
+    nmad_x, nmad_y = nmad(x_flat), nmad(y_flat)
+
+    extent = clim = None
+    if x_flat.size:
+        # float64: hexbin's edge padding is lost in float32, and the extreme pixel with it
+        extent = tuple(
+            float(v) for v in (x_flat.min(), x_flat.max(), y_flat.min(), y_flat.max())
+        )
+        if like is not None and like["extent"] is not None:
+            extent, clim = like["extent"], like["clim"]
+
+    hb = ax.hexbin(
+        x_flat,
+        y_flat,
+        gridsize=gridsize,
+        extent=extent,
+        cmap=cmap,
+        mincnt=1,
+        # a log scale has no limits when no pixel is valid
+        bins="log" if log_scale and x_flat.size else None,
+    )
+    if clim is not None:
+        hb.set_clim(*clim)
+    ellipse = Ellipse(
+        (0, 0),
+        # full axes, so twice the "±" half-width announced in the legend
+        width=2 * nmad_multiplier * nmad_x,
+        height=2 * nmad_multiplier * nmad_y,
+        edgecolor="white",
+        facecolor="none",
+        lw=1.5,
+        label=f"± {nmad_multiplier} NMAD",
+    )
+    ax.add_patch(ellipse)
+    ax.axhline(0, color="k", lw=0.5)
+    ax.axvline(0, color="k", lw=0.5)
+    ax.set_xlim(-vlim_x, vlim_x)
+    ax.set_ylim(-vlim_y, vlim_y)
+    ax.set_aspect("equal")
+    ax.set_xlabel("EW displacement (m)")
+    ax.set_ylabel("NS displacement (m)")
+    ax.set_title(title)
+    ax.legend(fontsize=8)
+
+    cax = make_axes_locatable(ax).append_axes("right", size="5%", pad=0.1)
+    ax.figure.colorbar(hb, cax=cax, label="pixel count")
+    return {
+        "nmad_ew": nmad_x,
+        "nmad_ns": nmad_y,
+        "extent": extent,
+        "clim": hb.get_clim() if x_flat.size else None,
+    }
+
+
+def _draw_disp_panels_on_ax(
+    axs,
+    xDisp,
+    yDisp,
+    ncc,
+    vlim_x: float,
+    vlim_y: float,
+    *,
+    label: str,
+    cmap_ew: str,
+    cmap_ns: str,
+    cmap_cc: str,
+    hexbin_gridsize: int,
+    hexbin_cmap: str,
+    hexbin_nmad_multiplier: float,
+    hexbin_log_scale: bool,
+    hist_title: str = "Displacement histograms",
+    density_title: str = "Pixel-wise displacement density",
+) -> dict:
+    """Draw the panels common to the raw, final and dashboard figures.
+
+    *axs* maps ``xDisp``, ``yDisp``, ``ncc``, ``xyDisp_hist`` and
+    ``xyDisp_comp`` to Axes; the rasters are already decimated. *label* starts
+    the map titles (``"Raw"``, ``"Corr."``).
+
+    :returns: The dict of :func:`_draw_disp_density_on_ax`.
+    :rtype: dict
+    """
+    for key, raster, cmap, vlim, comp in (
+        ("xDisp", xDisp, cmap_ew, vlim_x, "EW"),
+        ("yDisp", yDisp, cmap_ns, vlim_y, "NS"),
+    ):
+        raster.plot(
+            ax=axs[key],
+            cmap=cmap,
+            vmin=-vlim,
+            vmax=vlim,
+            title=f"{label} {comp}-Disp",
+            cbar_title="Surf. disp (m)",
+        )
+
+    # NCC raster
+    if ncc is not None:
+        ncc.plot(
+            ax=axs["ncc"], cmap=cmap_cc, vmin=0, vmax=1, title="NCC", cbar_title="NCC"
+        )
+    else:
+        axs["ncc"].set_title("NCC (not available)")
+        axs["ncc"].axis("off")
+
+    _draw_disp_hist_on_ax(axs["xyDisp_hist"], xDisp, yDisp, title=hist_title)
+    return _draw_disp_density_on_ax(
+        axs["xyDisp_comp"],
+        xDisp,
+        yDisp,
+        vlim_x,
+        vlim_y,
+        title=density_title,
+        gridsize=hexbin_gridsize,
+        cmap=hexbin_cmap,
+        nmad_multiplier=hexbin_nmad_multiplier,
+        log_scale=hexbin_log_scale,
+    )
+
+
 def plot_show_raw_results(
     xDisp,
     yDisp,
@@ -726,94 +900,99 @@ def plot_show_raw_results(
     if fig_name:
         fig.suptitle(fig_name)
 
-    # Compute displacement limits
-    vlim_x = get_rounded_limits(xDisp, round_to=10, symmetric=True)
-    vlim_y = get_rounded_limits(yDisp, round_to=10, symmetric=True)
-
+    # Colour limits, to the metre; the same for both components by default
     if symmetric_limits:
-        vmax = max(vlim_x, vlim_y)
-        vlim_x = vlim_y = vmax
-
-    # Displacement rasters
-    xDisp.plot(
-        ax=axs["xDisp"],
-        cmap=cmap_ew,
-        vmin=-vlim_x,
-        vmax=vlim_x,
-        title="Raw EW-Disp",
-        cbar_title="Surf. disp (m)",
-    )
-    yDisp.plot(
-        ax=axs["yDisp"],
-        cmap=cmap_ns,
-        vmin=-vlim_y,
-        vmax=vlim_y,
-        title="Raw NS-Disp",
-        cbar_title="Surf. disp (m)",
-    )
-
-    # NCC raster
-    if ncc is not None:
-        ncc.plot(
-            ax=axs["ncc"], cmap=cmap_cc, vmin=0, vmax=1, title="NCC", cbar_title="NCC"
-        )
+        vlim_x = vlim_y = shared_disp_limit(xDisp, yDisp, preview_px=None)
     else:
-        axs["ncc"].set_title("NCC (not available)")
-        axs["ncc"].axis("off")
+        vlim_x = get_rounded_limits(xDisp, round_to=1)
+        vlim_y = get_rounded_limits(yDisp, round_to=1)
 
-    # Combined EW/NS histogram
-    _draw_histogram_on_ax(
-        axs["xyDisp_hist"],
-        [xDisp.data, yDisp.data],
-        ["xDisp", "yDisp"],
-        cmaps=[cmap_ew, cmap_ns],
+    _draw_disp_panels_on_ax(
+        axs,
+        xDisp,
+        yDisp,
+        ncc,
+        vlim_x,
+        vlim_y,
+        label="Raw",
+        cmap_ew=cmap_ew,
+        cmap_ns=cmap_ns,
+        cmap_cc=cmap_cc,
+        hexbin_gridsize=hexbin_gridsize,
+        hexbin_cmap=hexbin_cmap,
+        hexbin_nmad_multiplier=hexbin_nmad_multiplier,
+        hexbin_log_scale=hexbin_log_scale,
     )
-    axs["xyDisp_hist"].set_title("Displacement histograms")
-    axs["xyDisp_hist"].set_xlabel("Displacement (m)")
-    axs["xyDisp_hist"].set_ylabel("Pixel count")
 
-    # Hexbin scatter plot of EW vs NS displacement
-    x_flat = np.ma.filled(xDisp.data, np.nan).ravel()
-    y_flat = np.ma.filled(yDisp.data, np.nan).ravel()
-    valid = np.isfinite(x_flat) & np.isfinite(y_flat)
-    x_flat, y_flat = x_flat[valid], y_flat[valid]
+    fig.tight_layout(pad=1.0, w_pad=0.3, h_pad=0.4)
+    return fig
 
-    nmad_x = nmad(x_flat)
-    nmad_y = nmad(y_flat)
 
-    hb = axs["xyDisp_comp"].hexbin(
-        x_flat,
-        y_flat,
-        gridsize=hexbin_gridsize,
-        cmap=hexbin_cmap,
-        mincnt=1,
-        # a log scale has no limits when no pixel is valid
-        bins="log" if hexbin_log_scale and x_flat.size else None,
+def plot_show_final_results(
+    xDisp,
+    yDisp,
+    ncc,
+    vlim: float | None = None,
+    nmad_text: str | None = None,
+    figsize: tuple[float, float] = (12, 6),
+    cmap_ew: str = "PuOr",
+    cmap_ns: str = "PiYG",
+    cmap_cc: str = "binary_r",
+    fig_name: str | None = None,
+    hexbin_gridsize: int = 200,
+    hexbin_cmap: str = "viridis",
+    hexbin_nmad_multiplier: float = 1.0,
+    hexbin_log_scale: bool = True,
+    preview_px: int | None = PLOT_PREVIEW_PX,
+) -> plt.Figure:
+    """Final corrected maps of a pair, in the layout of :func:`plot_show_raw_results`.
+
+    Drawn with the colour limits of the raw figure (``vlim``), so the two can be
+    compared side by side. As there, the numbers inside the panels come from the
+    decimated sample; *nmad_text* carries the authoritative ones.
+
+    :param xDisp: Corrected EW displacement raster.
+    :param yDisp: Corrected NS displacement raster.
+    :param ncc: Correlation coefficient raster, or ``None``.
+    :param vlim: Colour limit in metres, normally :func:`shared_disp_limit` of
+        the raw maps. ``None`` takes it from the corrected maps.
+    :param nmad_text: Second title line, e.g. the NMAD before → after.
+    :param fig_name: Title, normally the ``pa_key``.
+    :param preview_px: Decimation target; ``None`` draws at full resolution.
+    :returns: The figure; the caller saves and closes it.
+    :rtype: matplotlib.figure.Figure
+    """
+    xDisp = _preview(xDisp, preview_px)
+    yDisp = _preview(yDisp, preview_px)
+    ncc = _preview(ncc, preview_px)
+    if vlim is None:
+        vlim = shared_disp_limit(xDisp, yDisp, preview_px=None)
+
+    fig, axs = plt.subplot_mosaic(
+        [["xDisp", "yDisp", "xyDisp_comp"], ["ncc", "xyDisp_hist", "xyDisp_comp"]],
+        width_ratios=[1, 1, 1.5],
+        figsize=figsize,
     )
-    ellipse = Ellipse(
-        (0, 0),
-        width=hexbin_nmad_multiplier * nmad_x,
-        height=hexbin_nmad_multiplier * nmad_y,
-        edgecolor="white",
-        facecolor="none",
-        lw=1.5,
-        label=f"± {hexbin_nmad_multiplier} NMAD",
-    )
-    axs["xyDisp_comp"].add_patch(ellipse)
-    axs["xyDisp_comp"].axhline(0, color="k", lw=0.5)
-    axs["xyDisp_comp"].axvline(0, color="k", lw=0.5)
-    axs["xyDisp_comp"].set_xlim(-vlim_x, vlim_x)
-    axs["xyDisp_comp"].set_ylim(-vlim_y, vlim_y)
-    axs["xyDisp_comp"].set_aspect("equal")
-    axs["xyDisp_comp"].set_xlabel("EW displacement (m)")
-    axs["xyDisp_comp"].set_ylabel("NS displacement (m)")
-    axs["xyDisp_comp"].set_title("Pixel-wise displacement density")
-    axs["xyDisp_comp"].legend(fontsize=8)
+    title = "\n".join(t for t in (fig_name, nmad_text) if t)
+    if title:
+        fig.suptitle(title)
 
-    # Colorbar for hexbin
-    divider = make_axes_locatable(axs["xyDisp_comp"])
-    cax = divider.append_axes("right", size="5%", pad=0.1)
-    fig.colorbar(hb, cax=cax, label="pixel count")
+    _draw_disp_panels_on_ax(
+        axs,
+        xDisp,
+        yDisp,
+        ncc,
+        vlim,
+        vlim,
+        label="Corr.",
+        cmap_ew=cmap_ew,
+        cmap_ns=cmap_ns,
+        cmap_cc=cmap_cc,
+        hexbin_gridsize=hexbin_gridsize,
+        hexbin_cmap=hexbin_cmap,
+        hexbin_nmad_multiplier=hexbin_nmad_multiplier,
+        hexbin_log_scale=hexbin_log_scale,
+    )
 
     fig.tight_layout(pad=1.0, w_pad=0.3, h_pad=0.4)
     return fig
@@ -852,13 +1031,15 @@ def plot_show_corrected_results(
 
     Layout
     ------
-    EW disp   | NS disp   | hexbin (EW-vs-NS density, ±NMAD ellipse; spans rows 1–2)
-    EW stable | NS stable | hexbin
-    NCC       | EW/NS hist | .
+    EW disp   | NS disp             | EW-vs-NS density, all corrected pixels
+    EW stable | NS stable           | EW-vs-NS density, stable area
+    NCC       | histograms, all     | histograms, stable area
 
     The *stable* panels show the corrected displacement with non-stable pixels
     masked out (the pixels the corrections were fitted on).  ``x_stable`` /
     ``y_stable`` are boolean *keep* masks; if ``None`` the full field is shown.
+    The two density panels share their cells and colour scale, the two
+    histogram panels their displacement axis and bars.
 
     Rasters and stable masks are decimated to *preview_px* before drawing (see
     :func:`_preview`); pass ``preview_px=None`` to render at full resolution.
@@ -876,8 +1057,8 @@ def plot_show_corrected_results(
     fig, axs = plt.subplot_mosaic(
         [
             ["xDisp", "yDisp", "xyDisp_comp"],
-            ["xStable", "yStable", "xyDisp_comp"],
-            ["ncc", "xyDisp_hist", "."],
+            ["xStable", "yStable", "xyStable_comp"],
+            ["ncc", "xyDisp_hist", "xyStable_hist"],
         ],
         figsize=figsize,
     )
@@ -889,26 +1070,29 @@ def plot_show_corrected_results(
     if symmetric_limits:
         vlim_x = vlim_y = max(vlim_x, vlim_y)
 
-    # Corrected displacement rasters
-    xDisp.plot(
-        ax=axs["xDisp"],
-        cmap=cmap_ew,
-        vmin=-vlim_x,
-        vmax=vlim_x,
-        title="Corrected EW-Disp",
-        cbar_title="Surf. disp (m)",
-    )
-    yDisp.plot(
-        ax=axs["yDisp"],
-        cmap=cmap_ns,
-        vmin=-vlim_y,
-        vmax=vlim_y,
-        title="Corrected NS-Disp",
-        cbar_title="Surf. disp (m)",
+    density = _draw_disp_panels_on_ax(
+        axs,
+        xDisp,
+        yDisp,
+        ncc,
+        vlim_x,
+        vlim_y,
+        label="Corrected",
+        cmap_ew=cmap_ew,
+        cmap_ns=cmap_ns,
+        cmap_cc=cmap_cc,
+        hexbin_gridsize=hexbin_gridsize,
+        hexbin_cmap=hexbin_cmap,
+        hexbin_nmad_multiplier=hexbin_nmad_multiplier,
+        hexbin_log_scale=hexbin_log_scale,
+        hist_title="Corrected displacement histograms",
+        density_title="Displacement density (all corrected)",
     )
 
     # Stable-area-only displacement (non-stable pixels greyed out)
-    _apply_keep_mask(xDisp, x_stable).plot(
+    x_on_stable = _apply_keep_mask(xDisp, x_stable)
+    y_on_stable = _apply_keep_mask(yDisp, y_stable)
+    x_on_stable.plot(
         ax=axs["xStable"],
         cmap=cmap_ew,
         vmin=-vlim_x,
@@ -916,7 +1100,7 @@ def plot_show_corrected_results(
         title="EW (stable area)",
         cbar_title="Surf. disp (m)",
     )
-    _apply_keep_mask(yDisp, y_stable).plot(
+    y_on_stable.plot(
         ax=axs["yStable"],
         cmap=cmap_ns,
         vmin=-vlim_y,
@@ -924,68 +1108,26 @@ def plot_show_corrected_results(
         title="NS (stable area)",
         cbar_title="Surf. disp (m)",
     )
-
-    # NCC raster
-    if ncc is not None:
-        ncc.plot(
-            ax=axs["ncc"], cmap=cmap_cc, vmin=0, vmax=1, title="NCC", cbar_title="NCC"
-        )
-    else:
-        axs["ncc"].set_title("NCC (not available)")
-        axs["ncc"].axis("off")
-
-    # Combined EW/NS histogram
-    _draw_histogram_on_ax(
-        axs["xyDisp_hist"],
-        [xDisp.data, yDisp.data],
-        ["xDisp", "yDisp"],
-        cmaps=[cmap_ew, cmap_ns],
-    )
-    axs["xyDisp_hist"].set_title("Displacement histograms")
-    axs["xyDisp_hist"].set_xlabel("Displacement (m)")
-    axs["xyDisp_hist"].set_ylabel("Pixel count")
-
-    # Hexbin scatter of EW vs NS displacement (spans rows 1–2)
-    x_flat = np.ma.filled(xDisp.data, np.nan).ravel()
-    y_flat = np.ma.filled(yDisp.data, np.nan).ravel()
-    valid = np.isfinite(x_flat) & np.isfinite(y_flat)
-    x_flat, y_flat = x_flat[valid], y_flat[valid]
-
-    nmad_x = nmad(x_flat)
-    nmad_y = nmad(y_flat)
-
-    hb = axs["xyDisp_comp"].hexbin(
-        x_flat,
-        y_flat,
+    _draw_disp_density_on_ax(
+        axs["xyStable_comp"],
+        x_on_stable,
+        y_on_stable,
+        vlim_x,
+        vlim_y,
+        title="Displacement density (stable area)",
         gridsize=hexbin_gridsize,
         cmap=hexbin_cmap,
-        mincnt=1,
-        # a log scale has no limits when no pixel is valid
-        bins="log" if hexbin_log_scale and x_flat.size else None,
+        nmad_multiplier=hexbin_nmad_multiplier,
+        log_scale=hexbin_log_scale,
+        like=density,
     )
-    ellipse = Ellipse(
-        (0, 0),
-        width=hexbin_nmad_multiplier * nmad_x,
-        height=hexbin_nmad_multiplier * nmad_y,
-        edgecolor="white",
-        facecolor="none",
-        lw=1.5,
-        label=f"± {hexbin_nmad_multiplier} NMAD",
+    _draw_disp_hist_on_ax(
+        axs["xyStable_hist"],
+        x_on_stable,
+        y_on_stable,
+        title="Corrected displacement histograms (stable area)",
+        xlim=axs["xyDisp_hist"].get_xlim(),
     )
-    axs["xyDisp_comp"].add_patch(ellipse)
-    axs["xyDisp_comp"].axhline(0, color="k", lw=0.5)
-    axs["xyDisp_comp"].axvline(0, color="k", lw=0.5)
-    axs["xyDisp_comp"].set_xlim(-vlim_x, vlim_x)
-    axs["xyDisp_comp"].set_ylim(-vlim_y, vlim_y)
-    axs["xyDisp_comp"].set_aspect("equal")
-    axs["xyDisp_comp"].set_xlabel("EW displacement (m)")
-    axs["xyDisp_comp"].set_ylabel("NS displacement (m)")
-    axs["xyDisp_comp"].set_title("Pixel-wise displacement density")
-    axs["xyDisp_comp"].legend(fontsize=8)
-
-    divider = make_axes_locatable(axs["xyDisp_comp"])
-    cax = divider.append_axes("right", size="5%", pad=0.1)
-    fig.colorbar(hb, cax=cax, label="pixel count")
 
     fig.tight_layout(pad=1.0, w_pad=0.3, h_pad=0.4)
     return fig

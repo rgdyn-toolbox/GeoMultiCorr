@@ -92,6 +92,7 @@ GMC_PRODUCTS = (
     ".json",
     "_raw_disp.jpg",
     "_00_MedianCentering_disp.jpg",
+    "_final_disp.jpg",
     "_corrections_disp.jpg",
     "_magn.tif",
     "_vect.gpkg",

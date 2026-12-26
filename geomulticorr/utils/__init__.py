@@ -37,6 +37,7 @@ from geomulticorr.utils.hpc_tools import (
 from geomulticorr.utils.gmc_functions import (
     plot_show_raw_results,
     plot_show_corrected_results,
+    plot_show_final_results,
     plot_median_centering,
     plot_ramp_correction,
     plot_topo_correction,
