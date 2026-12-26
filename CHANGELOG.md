@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Final corrected figure.** `apply_pairs_corrections` writes `<pa_key>_final_disp.jpg` for each
+  pair (`plot_show_final_results`): the corrected maps in the layout **and at the colour scale of
+  the raw figure**, with the NMAD before → after in the title (on stable ground when masks are
+  used, otherwise on all pixels). The `_corrections_disp.jpg` dashboard is still written: its
+  own, tighter scale shows what the corrections left.
+- `shared_disp_limit(xDisp, yDisp)`: the colour limit used by both figures.
+
+### Changed
+- **The `_corrections_disp.jpg` dashboard fills its 3×3 grid**: the displacement density and the
+  histograms are drawn twice, for all the corrected pixels and for the stable area only. The two
+  densities share their cells and colour scale, the two histograms their displacement axis and bars.
+- The colour limits of the raw figure are rounded up to 1 m instead of 10 m, so small
+  displacements are easier to see. Raw figures written before have another scale: run the
+  extraction with `overwrite=True` to compare them with the final ones.
+
+### Fixed
+- The "± 1 NMAD" ellipse of the displacement figures was drawn at half its size.
+- Histograms of the displacement figures (raw, final, dashboard and correction steps): both
+  components, or before and after, now use bars of the same width, and the highest bars are no
+  longer cut.
+- Colour limits of the displacement figures no longer count nodata pixels as zeros.
+
 ## [0.9.5] — 2026-12-26
 
 ### Added
