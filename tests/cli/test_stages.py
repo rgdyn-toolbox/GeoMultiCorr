@@ -147,6 +147,33 @@ class TestCorrect:
         assert pz["median_ew_nmad_ratio"] == pytest.approx((0.5 + 0.75) / 2)
         assert rec.summary["corrections"][0] == {"MedianCentering": {"stat": "median"}}
 
+    def test_gain_is_recorded_with_its_figure(self, make_cfg, stub_session, tmp_path):
+        import matplotlib.pyplot as plt
+
+        before = plt.get_fignums()
+        rec = _run("correct", make_cfg(correct={}), stub_session, tmp_path)
+        pz = rec.summary["pzones"]["Alpha"]
+        assert pz["gain_ground"] == "stable ground"
+        assert pz["gain_median_gain_pct"] == 50.0
+        assert pz["gain_step_gain_pct"] == {"RampCorrection": 50.0}
+        assert rec.artifacts["Alpha/corrections_summary.png"] == (
+            "Alpha/figures/gain.png"
+        )
+        assert plt.get_fignums() == before
+
+    def test_a_failing_gain_never_costs_the_stage(
+        self, make_cfg, stub_session, tmp_path, monkeypatch
+    ):
+        def boom(*a, **k):
+            raise RuntimeError("no figure")
+
+        monkeypatch.setattr(stub_session, "plot_corrections_summary", boom)
+        rec = _run("correct", make_cfg(correct={}), stub_session, tmp_path)
+        assert rec.summary["pzones"]["Alpha"]["gain_n_pairs"] == 2
+        monkeypatch.setattr(stub_session, "corrections_gain_frame", boom)
+        rec = _run("correct", make_cfg(correct={}), stub_session, tmp_path)
+        assert rec.summary["pzones"]["Alpha"]["n_pairs"] == 2
+
 
 class TestExtract:
     def test_failed_pairs_make_partial(self, make_cfg, stub_session, tmp_path):

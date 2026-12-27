@@ -142,6 +142,28 @@ class StubSession:
         )
         return {"a": {"ew": "x"}, "b": {"ew": "y"}}
 
+    def corrections_gain_frame(self, criterias="", image_type=None):
+        from geomulticorr.utils._corrections_frame import corrections_gain_frame
+
+        self._rec("corrections_gain_frame", criterias=criterias, image_type=image_type)
+        block = lambda v: {"ew": {"nmad": v}, "ns": {"nmad": v}}  # noqa: E731
+        return corrections_gain_frame(
+            {
+                "metadata": {"pair_key": key, "pzone": self.pzones[0]},
+                "raw_corr_stats": block(2.0),
+                "correction_stats": {"RampCorrection": block(1.5)},
+                "raw_corr_stats_stable": block(1.0),
+                "correction_stats_stable": {"RampCorrection": block(0.5)},
+            }
+            for key in ("a", "b")
+        )
+
+    def plot_corrections_summary(self, criterias="", image_type=None, save=True):
+        import matplotlib.pyplot as plt
+
+        self._rec("plot_corrections_summary", criterias=criterias)
+        return plt.figure(), self.root / "Alpha" / "figures" / "gain.png"
+
     def prepare_pairs_correlation(self, **kwargs):
         self._rec("prepare_pairs_correlation", **kwargs)
         return ["s1", "s2"]
