@@ -182,7 +182,7 @@ def _stage_assets(rec, project, run_dir, assets, outputs):
             add(
                 _fig.plot_nmad_before_after(rec["pairs"])[0],
                 "nmad",
-                "Stable-ground NMAD per pair, before vs after the corrections",
+                "NMAD per pair on all valid pixels, before vs after the corrections",
             )
     except Exception as exc:  # a figure must never cost the report
         logger.warning(f"report figures for {stage} failed: {exc}")
