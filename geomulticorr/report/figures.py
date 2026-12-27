@@ -106,7 +106,7 @@ def plot_dt_histogram(pairs: list[dict], *, ax=None, fig_name: str | None = None
 
 
 def plot_nmad_before_after(pairs: list[dict], *, ax=None, fig_name: str | None = None):
-    """Per-pair NMAD on stable ground before vs after the corrections (EW and NS)."""
+    """Per-pair NMAD on all valid pixels before vs after the corrections (EW and NS)."""
     if ax is None:
         fig, ax = plt.subplots(figsize=(5.5, 4.5))
     else:
@@ -128,7 +128,7 @@ def plot_nmad_before_after(pairs: list[dict], *, ax=None, fig_name: str | None =
         ax.legend(loc="upper left", frameon=False)
     ax.set_xlabel("NMAD raw (m)")
     ax.set_ylabel("NMAD corrected (m)")
-    ax.set_title(fig_name or "Stable-ground NMAD per pair")
+    ax.set_title(fig_name or "NMAD per pair (all valid pixels)")
     fig.tight_layout()
     return fig, ax
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.9.6] — 2026-12-26
 
 ### Added
 - **Final corrected figure.** `apply_pairs_corrections` writes `<pa_key>_final_disp.jpg` for each
@@ -9,6 +9,13 @@
   used, otherwise on all pixels). The `_corrections_disp.jpg` dashboard is still written: its
   own, tighter scale shows what the corrections left.
 - `shared_disp_limit(xDisp, yDisp)`: the colour limit used by both figures.
+- **How much did the corrections gain?** `Session.plot_corrections_summary()` draws the NMAD of
+  each pair before vs after the corrections (coloured by sensor) and the gain of each step, and
+  writes it to `<pz>/figures/corrections/`. `plot_correction_gain(pair_stats)` shows one pair step
+  by step. Both use the stable ground when masks were used, and read the stats JSON only.
+- `Session.corrections_gain_frame()`: the table behind these figures, one row per pair, step and
+  component.
+- `gmc correct` records the gain (`gain_*`) and its figure, which the report shows.
 
 ### Changed
 - **The `_corrections_disp.jpg` dashboard fills its 3×3 grid**: the displacement density and the
@@ -19,6 +26,10 @@
   extraction with `overwrite=True` to compare them with the final ones.
 
 ### Fixed
+- Correcting a pair again with other steps no longer keeps the steps of the previous run in its
+  stats JSON. This also corrects `pa_n_corrections` when it is computed from that file.
+- The NMAD figure of the report said "stable ground" but shows all the valid pixels: the text is
+  corrected.
 - The "± 1 NMAD" ellipse of the displacement figures was drawn at half its size.
 - Histograms of the displacement figures (raw, final, dashboard and correction steps): both
   components, or before and after, now use bars of the same width, and the highest bars are no

@@ -30,6 +30,7 @@
 
 from __future__ import annotations
 
+from geomulticorr._logging import logger
 from geomulticorr.cli.registry import (
     AUTO,
     build_correction_pipeline,
@@ -38,6 +39,7 @@ from geomulticorr.cli.registry import (
 )
 from geomulticorr.cli.stages._common import (
     StageContext,
+    add_figure_paths,
     log_section,
     median,
     pairs_table,
@@ -115,6 +117,7 @@ def run(ctx: StageContext, section, rec) -> None:
             "n_derived_failed": n_derived_failed,
             "failed": failed,
             **_nmad_summary(rows),
+            **_gain_summary(ctx, rec, session, pz, crit, image_type),
         }
         if failed:
             rec.status = "partial"
@@ -126,6 +129,29 @@ def run(ctx: StageContext, section, rec) -> None:
     rec.summary["corrections"] = describe_steps(corrections)
     rec.summary["derived"] = list(section.derived)
     rec.summary["pzones"] = per_pz
+
+
+def _gain_summary(ctx, rec, session, pz, crit, image_type) -> dict:
+    """Gain of the corrections, and its figure as an artifact. Never raises."""
+    from geomulticorr.utils._corrections_frame import corrections_gain_summary
+
+    try:
+        frame = session.corrections_gain_frame(crit, image_type)
+        if frame.empty:
+            return {}
+        out = {f"gain_{k}": v for k, v in corrections_gain_summary(frame).items()}
+    except Exception as exc:
+        logger.warning(f"corrections gain of {pz!r} not computed: {exc}")
+        return {}
+    try:
+        import matplotlib.pyplot as plt
+
+        fig, path = session.plot_corrections_summary(crit, image_type=image_type)
+        plt.close(fig)
+        add_figure_paths(rec, ctx, f"{pz}/corrections_summary", [path])
+    except Exception as exc:  # a figure must never cost the stage
+        logger.warning(f"corrections summary figure of {pz!r} not written: {exc}")
+    return out
 
 
 def _nmad_summary(rows: list[dict]) -> dict:
