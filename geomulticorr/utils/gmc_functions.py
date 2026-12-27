@@ -1133,6 +1133,150 @@ def plot_show_corrected_results(
     return fig
 
 
+def plot_correction_gain(
+    pair_stats: dict,
+    fig_name: str | None = None,
+    figsize: tuple[float, float] = (6, 4),
+    ax=None,
+) -> tuple[plt.Figure, plt.Axes]:
+    """NMAD of one pair, before the corrections and after each step.
+
+    Measured on stable ground, or on all the valid pixels when the pair was
+    corrected without masks (the y label says which). ``MedianCentering`` only
+    shifts the values, so it never changes the NMAD.
+
+    :param pair_stats: The pair stats dict, from
+        :func:`~geomulticorr.stats.stats.load_pair_stats`.
+    :param fig_name: Title; default the pair key.
+    :param figsize: Figure size, ignored when *ax* is given.
+    :param ax: Axes to draw into; a new figure is created when ``None``.
+    :returns: ``(fig, ax)``; the caller saves and closes the figure.
+    :rtype: tuple
+    :raises ValueError: The pair has no correction statistics.
+    """
+    from geomulticorr.utils._corrections_frame import (
+        corrections_gain_frame,
+        nmad_column,
+    )
+    from geomulticorr.utils._weights_frame import WEIGHT_DIRECTION_COLORS
+
+    frame = corrections_gain_frame([pair_stats])
+    if frame.empty:
+        raise ValueError("no correction statistics: run apply_pairs_corrections first")
+    column = nmad_column(frame)
+    fig, ax = (ax.figure, ax) if ax is not None else plt.subplots(figsize=figsize)
+    highest = frame.groupby("order")[column].transform("max")
+    for comp, group in frame.assign(top=highest).groupby("comp"):
+        color = WEIGHT_DIRECTION_COLORS[comp]
+        ax.plot(group["order"], group[column], "o-", color=color, label=comp)
+        for x, y, top in zip(group["order"], group[column], group["top"]):
+            if np.isfinite(y):
+                ax.annotate(
+                    f"{y:.2f}", (x, y), xytext=(0, 6 if y == top else -14), textcoords="offset points",
+                    ha="center", fontsize=8, color=color,
+                )  # fmt: skip
+    steps = frame.drop_duplicates("order")
+    ax.set_xticks(steps["order"], steps["step"])
+    ax.margins(x=0.1, y=0.15)
+    ax.set_ylim(bottom=0)  # so that the drop is seen at its true size
+    where = "stable ground" if column == "nmad_stable" else "all valid pixels"
+    ax.set_ylabel(f"NMAD, {where} (m)")
+    ax.set_title(fig_name or frame["pa_key"].iloc[0], fontsize=10)
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    return fig, ax
+
+
+def plot_corrections_summary(
+    frame: pd.DataFrame,
+    fig_name: str | None = None,
+    figsize: tuple[float, float] = (12, 5.5),
+) -> plt.Figure:
+    """How much the corrections gained over a whole archive.
+
+    Left: NMAD before vs after all the corrections, one point per pair (``hypot``
+    of EW and NS), coloured by sensor; below the 1:1 line the pair improved.
+    Right: gain of each step over the state just before it, as box plots with
+    whiskers at the 5th and 95th percentiles.
+
+    :param frame: Output of
+        :func:`~geomulticorr.utils._corrections_frame.corrections_gain_frame`.
+    :param fig_name: First title line; the second gives the number of pairs and
+        the median gain.
+    :param figsize: Figure size.
+    :returns: The figure; the caller saves and closes it.
+    :rtype: matplotlib.figure.Figure
+    :raises ValueError: No pair has an NMAD before and after the corrections.
+    """
+    from geomulticorr.utils._corrections_frame import (
+        corrections_gain_summary,
+        pair_gains,
+        step_gains,
+    )
+    from geomulticorr.utils._weights_frame import (
+        WEIGHT_DIRECTION_COLORS,
+        sensor_colors,
+    )
+
+    pairs, steps = pair_gains(frame), step_gains(frame)
+    if pairs.empty:
+        raise ValueError("no pair with an NMAD before and after the corrections")
+    info = corrections_gain_summary(frame)
+    fig, (left, right) = plt.subplots(1, 2, figsize=figsize)
+
+    colors = sensor_colors(pairs["sensor"])
+    for sensor, group in pairs.groupby("sensor"):
+        left.scatter(
+            group["raw"], group["final"], s=22, alpha=0.7, lw=0,
+            color=colors[sensor], label=f"{sensor or 'unknown'} ({len(group)})",
+        )  # fmt: skip
+    top = 1.05 * float(pairs[["raw", "final"]].max().max()) or 1.0
+    left.plot([0, top], [0, top], color="0.4", lw=1, ls="--", label="no change (1:1)")
+    left.set(xlim=(0, top), ylim=(0, top), aspect="equal")
+    left.set_xlabel("NMAD before the corrections (m)")
+    left.set_ylabel("NMAD after the corrections (m)")
+    left.set_title(f"Per pair, {info['ground']} (EW and NS combined)")
+    left.grid(alpha=0.3)
+    left.legend(fontsize=8, loc="upper left")
+
+    names = list(steps.sort_values("order")["step"].unique())
+    handles = []
+    for shift, comp in ((-0.2, "EW"), (0.2, "NS")):
+        values = steps[steps["comp"] == comp].groupby("step")["gain"]
+        drawn = [(i, values.get_group(n)) for i, n in enumerate(names) if n in values.groups]  # fmt: skip
+        if not drawn:
+            continue
+        box = right.boxplot(
+            [v for _, v in drawn], positions=[i + shift for i, _ in drawn],
+            widths=0.32, whis=(5, 95), patch_artist=True, manage_ticks=False,
+            medianprops={"color": "k"}, flierprops={"markersize": 3, "alpha": 0.5},
+        )  # fmt: skip
+        for patch in box["boxes"]:
+            patch.set(facecolor=WEIGHT_DIRECTION_COLORS[comp], alpha=0.6)
+        handles.append((box["boxes"][0], comp))
+    right.axhline(0, color="0.4", lw=1, ls="--")
+    right.set_xticks(range(len(names)), names)
+    right.set_xlim(-0.6, len(names) - 0.4)
+    right.set_ylabel("NMAD gain over the previous step (%)")
+    right.set_title("Per correction step")
+    right.grid(axis="y", alpha=0.3)
+    if handles:
+        right.legend(*zip(*handles), fontsize=8)
+
+    parts = [
+        f"{info['n_pairs']} pairs",
+        f"median NMAD gain {info['median_gain_pct']:.0f} % "
+        f"(EW {info['median_ew_gain_pct']:.0f} %, NS {info['median_ns_gain_pct']:.0f} %)",
+        f"{info['n_worse']} worse than before",
+    ]
+    if info["n_left_out"]:
+        parts.append(f"{info['n_left_out']} without {info['ground']} left out")
+    fig.suptitle("\n".join(t for t in (fig_name, ", ".join(parts)) if t))
+    fig.tight_layout()
+    return fig
+
+
 def plot_median_centering(
     xDisp_before: gu.Raster,
     xDisp_after: gu.Raster,

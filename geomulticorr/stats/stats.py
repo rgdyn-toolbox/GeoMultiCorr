@@ -517,6 +517,26 @@ def update_stats_file(path: str | Path, section: str, stats_data) -> dict:
     return stats_dict
 
 
+def reset_correction_stats(pair: Pair) -> None:
+    """Empty the correction sections of the pair stats JSON, if the file exists.
+
+    Called before a pair is corrected: :func:`save_corrected_stats` accumulates
+    its steps, so those of an earlier, different pipeline would stay among them.
+    """
+    if not pair.pa_stats_path.exists():
+        return
+    present = load_pair_stats(pair)
+    for section in (
+        "correction_stats",
+        "correction_stats_stable",
+        "raw_corr_stats_stable",
+        "final_corrected_stats",
+        "final_corrected_stats_stable",
+    ):
+        if present.get(section):
+            update_pair_stats(pair, section, {})
+
+
 def save_corrected_stats(
     pair: Pair,
     xDisp_corr: gu.Raster,

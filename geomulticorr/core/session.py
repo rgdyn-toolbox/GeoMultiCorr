@@ -391,6 +391,8 @@ def _correct_one_pair(
     ramp_topo_names: list[str] = []
     stable = (x_stable, y_stable) if x_stable is not None else None
     nmad_stable: dict = {}
+    if correction_pipeline is not None:
+        gmc_stats.reset_correction_stats(pair)  # no step of an earlier run
     if correction_pipeline is not None and stable is not None:
         # Raw field on stable ground, once per pair: the extraction does not
         # know the masks, so it cannot compute this.
@@ -3961,6 +3963,106 @@ class Session:
             criterias=criterias,
             extra_cols=extra_cols,
         )
+
+    def corrections_gain_frame(
+        self, criterias: str | list[str] = "", image_type: str | None = None
+    ) -> pd.DataFrame:
+        """NMAD of the corrected pairs, before the corrections and after each step.
+
+        Read from the stats JSON of each pair; no raster is opened.
+
+        Args:
+            criterias: Same filter syntax as :meth:`get_pairs`.
+            image_type: Keep only pairs of this image type; ``None`` keeps all.
+
+        Returns:
+            One row per pair, step and component: see
+            :data:`~geomulticorr.utils._corrections_frame.CORRECTIONS_FRAME_COLUMNS`.
+            Pairs that were not corrected are left out.
+        """
+        import json
+
+        from geomulticorr.utils._corrections_frame import corrections_gain_frame
+
+        overview = self.get_pairs_overview(criterias, image_type=image_type)
+        blocks, unreadable = [], []
+        if overview is not None and len(overview):
+            types = type_column(overview, "pa_type")
+            for pa_path, pa_type in zip(overview["pa_path"], types):
+                folder = pathlib.Path(pa_path)
+                path = folder / f"{folder.name}.json"
+                if not path.exists():
+                    continue
+                try:
+                    js = json.loads(path.read_text())
+                    # The JSON does not say the image type, only the layer does.
+                    js.setdefault("metadata", {})["image_type"] = pa_type
+                except (OSError, ValueError, AttributeError) as exc:
+                    unreadable.append(f"{folder.name} ({exc})")
+                    continue
+                blocks.append(js)
+        if unreadable:
+            logger.warning(
+                f"{len(unreadable)} pair(s) with an unreadable stats file: "
+                + ", ".join(unreadable[:3])
+                + ("…" if len(unreadable) > 3 else "")
+            )
+        return corrections_gain_frame(blocks)
+
+    def plot_corrections_summary(
+        self,
+        criterias: str | list[str] = "",
+        image_type: str | None = None,
+        save: bool = True,
+        dpi: int = 150,
+    ) -> tuple:
+        """Show how much the corrections gained: NMAD before vs after, and per step.
+
+        See :func:`~geomulticorr.utils.gmc_functions.plot_corrections_summary`.
+
+        Args:
+            criterias: Same filter syntax as :meth:`get_pairs`.
+            image_type: Keep only pairs of this image type; ``None`` keeps all.
+            save: Write
+                ``<pz>/figures/corrections/<pz>[_<type>]_corrections_summary[_<criterias>].png``
+                (in the project-wide figures folder when the pairs belong to
+                several pzones). Running it again refreshes the same file.
+            dpi: Resolution of the file.
+
+        Returns:
+            ``(fig, path)``; *path* is ``None`` with ``save=False``. The figure is
+            left open, for the notebook: close it with ``plt.close(fig)`` in a loop.
+
+        Raises:
+            ValueError: No corrected pair matches.
+        """
+        from geomulticorr.utils import gmc_functions as gmc_fn
+        from geomulticorr.utils._pairs_export import _slug
+
+        frame = self.corrections_gain_frame(criterias, image_type)
+        if frame.empty:
+            raise ValueError(f"no corrected pair matches {criterias!r}")
+        pzones = sorted(frame["pz"].unique())
+        name = pzones[0] if len(pzones) == 1 else self.project_name
+        fig = gmc_fn.plot_corrections_summary(frame, fig_name=name)
+        if not save:
+            return fig, None
+
+        if len(pzones) == 1:
+            out_dir = self.pz_dir(name, PZ_KIND_FIGURES) / "corrections"
+        else:
+            out_dir = self.path_figures / "corrections"
+        words = [criterias] if isinstance(criterias, str) else list(criterias)
+        words = [_slug(w) for w in words]
+        words = [w for w in words if w and w.lower() != name.lower()]
+        kind = normalise_image_type(image_type) if image_type else ""
+        kind = "" if kind == IMAGE_TYPE_OPTICAL else kind
+        stem = "_".join(w for w in (name, kind, "corrections_summary", *words) if w)
+        path = out_dir / f"{stem}.png"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path, dpi=dpi)
+        logger.file(f"Corrections summary written to {path}")
+        return fig, path
 
     def sync_pairs_weights(
         self,
