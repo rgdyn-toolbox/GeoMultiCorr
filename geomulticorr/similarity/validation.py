@@ -44,6 +44,7 @@ that block into one row of ``<index>_raw`` / ``<index>_corr`` columns and
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Sequence
 
 import numpy as np
@@ -146,7 +147,8 @@ def flatten_similarity_block(block) -> dict:
     ``after.raw.indices`` → ``<index>_raw``, ``after.corrected.indices`` →
     ``<index>_corr``, each variant's ``disp_valid_frac`` → ``disp_valid_frac_<sfx>``,
     and the raster outcomes ``ncc_median``, ``ncc_q50`` (raw) and
-    ``nmad_corr_m``, ``nmad_corr_px`` (corrected). A missing variant
+    ``nmad_corr_m``, ``nmad_corr_px``, ``nmad_corr_ew_m``, ``nmad_corr_ns_m``
+    (corrected). A missing variant
     (``corrected: null`` before corrections ran) gives no column; ``null``
     values become NaN.
     """
@@ -165,7 +167,48 @@ def flatten_similarity_block(block) -> dict:
     if corr:
         row["nmad_corr_m"] = corr.get("nmad_m")
         row["nmad_corr_px"] = corr.get("nmad_px")
+        row["nmad_corr_ew_m"] = corr.get("nmad_ew_m")
+        row["nmad_corr_ns_m"] = corr.get("nmad_ns_m")
     return {k: (np.nan if v is None else v) for k, v in row.items()}
+
+
+def before_after_frame(
+    blocks: Iterable[tuple[tuple[str, str], str, dict]], sim: pd.DataFrame
+) -> pd.DataFrame:
+    """One row per correlated pair: its indices before and after correlation.
+
+    Forward and backward pairs of a couple stay apart (unlike the ``matched``
+    frame of ``Session.similarity_validation``, which averages them).
+
+    :param blocks: ``(couple, pair name, similarity block)`` of each pair.
+    :param sim: Similarity rows of the couples, for ``cross_sensor``.
+    :returns: ``pair``, ``left_key``, ``right_key``, ``orientation``,
+        ``cross_sensor``, the indices before correlation under their own name,
+        then the columns of :func:`flatten_similarity_block`.
+    """
+    cross = {
+        tuple(sorted(k)): bool(c)
+        for k, c in zip(zip(sim["left_key"], sim["right_key"]), sim["cross_sensor"])
+    }
+    rows = []
+    for couple, name, block in blocks:
+        key = tuple(sorted(couple))
+        before = {
+            k: (np.nan if v is None else v)
+            for k, v in (block.get("before") or {}).items()
+        }
+        rows.append(
+            {
+                "pair": name,
+                "left_key": key[0],
+                "right_key": key[1],
+                "orientation": block.get("orientation"),
+                "cross_sensor": cross.get(key, False),
+                **before,
+                **flatten_similarity_block(block),
+            }
+        )
+    return pd.DataFrame(rows)
 
 
 def before_after_table(

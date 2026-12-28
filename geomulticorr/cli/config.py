@@ -275,6 +275,7 @@ class SimilarityConfig(_Section):
     grid: Literal["coarser", "reference"] = "coarser"
     overwrite: bool = False
     plots: bool = True
+    pair_plots: int = Field(default=0, ge=0)
     formats: list[str] = Field(default_factory=lambda: ["png"])
     #: Forwarded as ``**report_kwargs`` (``kernel``, ``downsample``…).
     report_kwargs: dict[str, Any] = Field(default_factory=dict)

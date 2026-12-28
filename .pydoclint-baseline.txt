@@ -586,8 +586,6 @@ geomulticorr/similarity/raster.py
     DOC503: Function `report_params` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['TypeError'].
     DOC107: Function `compare_rasters`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
     DOC103: Function `compare_rasters`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**report_kwargs: ]. Arguments in the docstring but not in the function signature: [report_kwargs: ].
-    DOC501: Function `compare_rasters` has raise statements, but the docstring does not have a "Raises" section
-    DOC503: Function `compare_rasters` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
     DOC001: Function/method `compare_after_correlation`: Potential formatting errors in docstring. Error message: Expected one or two arguments for a param keyword. (Note: DOC001 could trigger other unrelated violations under this function/method too. Please fix the docstring formatting first.)
 --------------------
 geomulticorr/similarity/selection.py

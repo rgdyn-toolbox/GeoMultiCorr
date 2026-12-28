@@ -120,6 +120,8 @@ def _block(corrected=True):
                     "disp_valid_frac": 0.9,
                     "nmad_m": 1.2,
                     "nmad_px": 0.4,
+                    "nmad_ew_m": 0.9,
+                    "nmad_ns_m": 0.8,
                     "sources": {"ew": 3, "ns": 4},
                 }
                 if corrected
@@ -137,6 +139,7 @@ def test_flatten_similarity_block():
     assert row["disp_valid_frac_raw"] == 0.95 and row["disp_valid_frac_corr"] == 0.9
     assert row["ncc_median"] == 0.8 and row["ncc_q50"] == 0.9
     assert row["nmad_corr_m"] == 1.2 and row["nmad_corr_px"] == 0.4
+    assert row["nmad_corr_ew_m"] == 0.9 and row["nmad_corr_ns_m"] == 0.8
     assert "sources" not in row and "trial_peak_median" not in row
 
 
@@ -145,6 +148,24 @@ def test_flatten_without_corrections():
     assert "trial_peak_median_raw" in row
     assert not any(k.endswith("_corr") for k in row) and "nmad_corr_m" not in row
     assert val.flatten_similarity_block(None) == {}
+
+
+def test_before_after_frame_keeps_every_pair():
+    """Forward and backward pairs stay apart; null values become NaN."""
+    first, second = _block(), _block(corrected=False)
+    first.update(orientation="forward")
+    second.update(orientation="backward")
+    second["before"]["trial_peak_median"] = None
+    sim = pd.DataFrame({"left_key": ["B"], "right_key": ["A"], "cross_sensor": [True]})
+    f = val.before_after_frame(
+        [(("A", "B"), "p1", first), (("B", "A"), "p2", second)], sim
+    )
+    assert list(f["pair"]) == ["p1", "p2"] and f["cross_sensor"].tolist() == [True] * 2
+    assert list(f["orientation"]) == ["forward", "backward"]
+    assert f["trial_peak_median"][0] == 0.7 and np.isnan(f["trial_peak_median"][1])
+    assert f["trial_peak_median_corr"][0] == 0.85
+    assert np.isnan(f["trial_peak_median_corr"][1])
+    assert val.before_after_frame([], sim).empty
 
 
 def test_with_asp_twins():

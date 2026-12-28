@@ -39,6 +39,8 @@ import subprocess
 import geoutils as gu
 import rasterstats
 from affine import Affine
+from collections.abc import Mapping
+from typing import Any
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -4097,6 +4099,181 @@ def _draw_similarity_matrix_on_ax(ax, frame, metric, cmap, colours, selected=Non
     return {"n_thumbs": len(order), "n_selected": n_selected}
 
 
+def _draw_similarity_image_on_ax(
+    ax: plt.Axes,
+    image: np.ndarray,
+    measured: np.ndarray,
+    moving: np.ndarray | None,
+    title: str,
+) -> dict:
+    """One image, stretched over the 2-98 % range of its measured pixels.
+
+    :param ax: Target matplotlib Axes.
+    :param image: 2-D array, NaN where there is no data.
+    :param measured: Boolean array: the pixels the indices are computed on.
+    :param moving: Boolean array to outline (the excluded areas), or None.
+    :param title: Panel title.
+    :returns: ``{"vlim"}``: the stretch, ``None`` without any measured pixel.
+    """
+    vlim = None
+    if measured.any():
+        vlim = tuple(float(v) for v in np.percentile(image[measured], (2, 98)))
+    ax.imshow(
+        image, cmap="gray", interpolation="nearest",
+        vmin=vlim[0] if vlim else None, vmax=vlim[1] if vlim else None,
+    )  # fmt: skip
+    if moving is not None and moving.any() and not moving.all():
+        ax.contour(moving, levels=[0.5], colors="tab:orange", linewidths=0.8)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_title(title, fontsize=10)
+    return {"vlim": vlim}
+
+
+def _draw_similarity_scatter_on_ax(
+    ax: plt.Axes, x: np.ndarray, y: np.ndarray, gridsize: int, cmap: str
+) -> dict:
+    """Density of the right against the left pixel values, with the 1:1 lines.
+
+    :param ax: Target matplotlib Axes.
+    :param x: Left values (1-D).
+    :param y: Right values (1-D), aligned with *x*.
+    :param gridsize: Hexbin grid size.
+    :param cmap: Hexbin colormap.
+    :returns: ``{"gain", "offset"}`` of the 1:1 line (NaN when it is undefined).
+    """
+    out = {"gain": np.nan, "offset": np.nan}
+    if x.size == 0:
+        ax.text(0.5, 0.5, "no common pixel", ha="center", transform=ax.transAxes)
+        return out
+    # The view leaves the 0.5 % extremes out (a few snow or shadow pixels would
+    # squeeze the cloud); the indices keep them.
+    (x0, x1), (y0, y1) = (np.percentile(v, (0.5, 99.5)) for v in (x, y))
+    x0, x1 = (x0, x1) if x1 > x0 else (x0 - 0.5, x0 + 0.5)
+    y0, y1 = (y0, y1) if y1 > y0 else (y0 - 0.5, y0 + 0.5)
+    seen = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+    if seen.any():
+        hb = ax.hexbin(
+            x[seen], y[seen], gridsize=gridsize, extent=(x0, x1, y0, y1),
+            cmap=cmap, mincnt=1, bins="log", linewidths=0,
+        )  # fmt: skip
+        cax = make_axes_locatable(ax).append_axes("right", size="5%", pad=0.1)
+        ax.figure.colorbar(hb, cax=cax, label="pixel count")
+    ends = np.array([x0, x1])
+    if x.std() > 0 and y.std() > 0:
+        gain = float(y.std() / x.std())
+        offset = float(y.mean() - gain * x.mean())
+        out = {"gain": gain, "offset": offset}
+        ax.plot(ends, gain * ends + offset, color="tab:red", lw=1.3,
+                label="1:1 after gain and offset")  # fmt: skip
+    if max(x0, y0) < min(x1, y1):  # same units: the raw 1:1 line is in the view
+        ax.plot(ends, ends, color="tab:orange", lw=1.3, ls="--", label="1:1 (raw values)")  # fmt: skip
+    ax.set(xlim=(x0, x1), ylim=(y0, y1))
+    ax.set_box_aspect(1)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(fontsize=8, loc="lower right")
+    return out
+
+
+def plot_similarity_pair(
+    left: np.ndarray,
+    right: np.ndarray,
+    mask: np.ndarray | None = None,
+    report: Mapping[str, Any] | None = None,
+    labels: tuple[str, str] = ("left image", "right image"),
+    fig_name: str | None = None,
+    sample: int | None = 200_000,
+    gridsize: int = 60,
+    cmap: str = "viridis",
+    preview_px: int | None = PLOT_PREVIEW_PX,
+    figsize: tuple[float, float] = (16, 5.6),
+) -> plt.Figure:
+    """Control figure of one couple: both images and their pixel values compared.
+
+    Left and centre: the images, each stretched over the 2-98 % range of its
+    measured pixels, the areas left out by *mask* outlined in orange. Right: the
+    density of the right against the left values, on the measured pixels.
+
+    Both images are drawn as they are measured: raw values, no histogram
+    matching. Two sensors rarely share their units, so the solid line is the 1:1
+    line once the gain and the offset between the images are removed (Pearson r
+    ignores both); the raw 1:1 line is added when it falls inside the view.
+
+    :param left: Left image, 2-D, NaN where there is no data.
+    :param right: Right image, on the same grid.
+    :param mask: Boolean *keep* mask (stable ground); ``None`` keeps every pixel.
+    :param report: Indices already measured (a row of
+        ``Session.compute_thumbs_similarity``, or the dict of
+        :func:`~geomulticorr.similarity.raster.compare_rasters`), written as they
+        are. Without it only Pearson, Spearman and the pixel count are computed.
+    :param labels: Titles of the two images.
+    :param fig_name: Optional suptitle.
+    :param sample: Most pixels drawn in the density (random, fixed seed); ``None``
+        draws them all. It has no effect on the indices.
+    :param gridsize: Hexbin grid size.
+    :param cmap: Hexbin colormap.
+    :param preview_px: Longest axis of the displayed images; ``None`` disables
+        the decimation. It has no effect on the indices.
+    :param figsize: Figure size.
+    :returns: The figure; the caller saves and closes it.
+    """
+    from geomulticorr.similarity.metrics import joint_valid, pearson, spearman
+
+    left = np.asarray(left, dtype=np.float64)
+    right = np.asarray(right, dtype=np.float64)
+    valid = joint_valid(left, right, mask)  # also checks the shapes
+    if report is None:
+        report = {
+            "pearson": pearson(left, right, valid),
+            "spearman": spearman(left, right, valid),
+            "n_pixels": int(valid.sum()),
+        }
+
+    fig, axes = plt.subplots(
+        1, 3, figsize=figsize, gridspec_kw={"width_ratios": (1.25, 1.25, 1)}
+    )
+    small = _preview_mask(valid, preview_px)
+    moving = None if mask is None else ~_preview_mask(mask, preview_px).astype(bool)
+    for ax, image, label in zip(axes, (left, right), labels):
+        _draw_similarity_image_on_ax(
+            ax, _preview_mask(image, preview_px), small, moving, label
+        )
+
+    x, y = left[valid], right[valid]
+    if sample is not None and x.size > sample:
+        pick = np.random.default_rng(0).choice(x.size, size=sample, replace=False)
+        x, y = x[pick], y[pick]
+    ax = axes[2]
+    _draw_similarity_scatter_on_ax(ax, x, y, gridsize, cmap)
+    ax.set_xlabel(f"{labels[0]} (pixel value)")
+    ax.set_ylabel(f"{labels[1]} (pixel value)")
+    ax.set_title("all pixels" if mask is None else "stable ground", fontsize=10)
+
+    def _value(key):
+        value = report.get(key)
+        return np.nan if value is None else float(value)
+
+    r = _value("pearson")
+    lines = [
+        f"R² = {r**2:.2f} (Pearson r squared)",
+        f"Pearson r = {r:.2f}",
+        f"Spearman ρ = {_value('spearman'):.2f}",
+    ]
+    for key in ("trial_peak_median", "coh_mean"):
+        if key in report:
+            lines.append(f"{key} = {_value(key):.2f}")
+    n = report.get("n_pixels")
+    lines.append(f"n = {int(valid.sum() if n is None else n):,} pixels")
+    ax.text(
+        0.02, 0.98, "\n".join(lines), transform=ax.transAxes, va="top", fontsize=8,
+        bbox={"facecolor": "white", "alpha": 0.85, "edgecolor": "none"},
+    )  # fmt: skip
+    if fig_name:
+        fig.suptitle(fig_name, fontsize=11)
+    fig.tight_layout()
+    return fig
+
+
 def plot_similarity_matrices(
     frame: pd.DataFrame,
     metrics: dict[str, str] | None = None,
@@ -4243,6 +4420,134 @@ def plot_similarity_by_sensor(
     return fig
 
 
+#: Indices drawn before vs after correlation by ``Session.similarity_validation``:
+#: the best predictors of the correlation quality, and the share of usable tiles.
+SIMILARITY_BEFORE_AFTER_METRICS: tuple[str, ...] = (
+    "trial_peak_median",
+    "coh_mean",
+    "trial_valid_frac",
+)
+
+
+def _draw_before_after_on_ax(
+    ax: plt.Axes,
+    frame: pd.DataFrame,
+    x: str,
+    ys: Mapping[str, str],
+    ylabel: str,
+    one_to_one: bool = False,
+) -> dict:
+    """Scatter columns of *frame* against *x*, one point per pair.
+
+    Same-sensor pairs are grey discs and cross-sensor ones blue diamonds, so the
+    bridges between sensors stand out. The box gives the Spearman ρ of each column.
+
+    :param ax: Target matplotlib Axes.
+    :param frame: Output of
+        :func:`~geomulticorr.similarity.validation.before_after_frame`.
+    :param x: Column of the x axis.
+    :param ys: ``{column: short label}``, at most two: the second has open markers.
+    :param ylabel: Label of the y axis.
+    :param one_to_one: Draw the 1:1 line (same quantity on both axes).
+    :returns: ``{column: ρ}`` for the columns drawn; empty without any data.
+    """
+    from geomulticorr.similarity.validation import _rho
+
+    ax.set_xlabel(f"{x} before correlation")
+    ax.set_ylabel(ylabel)
+    ax.grid(alpha=0.3)
+    out, notes, seen = {}, [], []
+    for i, (y, short) in enumerate(ys.items()):
+        if x not in frame.columns or y not in frame.columns:
+            continue
+        data = frame[[x, y]].astype(float)
+        keep = np.isfinite(data).all(axis=1)
+        if not keep.any():
+            continue
+        cross = frame["cross_sensor"].astype(bool)
+        for rows, color, marker, name in (
+            (keep & ~cross, "0.55", "o", "same sensor"),
+            (keep & cross, "tab:blue", "D", "cross-sensor"),
+        ):
+            if rows.any():
+                ax.scatter(
+                    data.loc[rows, x], data.loc[rows, y], s=32, alpha=0.8,
+                    marker=marker, edgecolors=color,
+                    facecolors=color if i == 0 else "none",
+                    label=f"{name}, {short}" if short else name,
+                )  # fmt: skip
+        out[y] = _rho(data[x], data[y])
+        start = f"{short}: " if short else ""
+        notes.append(f"{start}ρ = {out[y]:.2f} (n = {int(keep.sum())})")
+        seen.append(data[keep].to_numpy())
+    if not seen:
+        ax.text(0.5, 0.5, "not measured", ha="center", transform=ax.transAxes)
+        return out
+    if one_to_one:
+        values = np.concatenate([v.ravel() for v in seen])
+        ends = [values.min(), values.max()]
+        ax.plot(ends, ends, color="0.3", lw=0.8, ls="--", zorder=0, label="1:1")
+    # Above the panel: a box inside hid points in one corner or another.
+    ax.set_title(", ".join(notes), fontsize=9)
+    ax.legend(fontsize=7, loc="best")
+    return out
+
+
+def plot_similarity_before_after(
+    frame: pd.DataFrame,
+    metric: str = "trial_peak_median",
+    fig_name: str | None = None,
+    figsize: tuple[float, float] = (11, 9),
+) -> plt.Figure:
+    """Did an index measured before correlation announce what ASP achieved?
+
+    One point per correlated pair, *metric* before correlation on every x axis:
+
+    - top: the same index once the right image is aligned, by the raw disparity
+      (left) and by the corrected maps (right). Above the 1:1 line, the images
+      look more alike once aligned;
+    - bottom left: the median NCC given by ASP;
+    - bottom right: the NMAD of the corrected maps, EW and NS.
+
+    All are measured on stable ground. A panel whose data do not exist yet (no
+    corrections) says "not measured".
+
+    :param frame: Output of
+        :func:`~geomulticorr.similarity.validation.before_after_frame`.
+    :param metric: Index to draw. ``score`` has no value after correlation: it is
+        a rank within the run.
+    :param fig_name: Optional suptitle.
+    :param figsize: Figure size.
+    :returns: The figure; the caller saves and closes it.
+    :raises ValueError: *metric* was not measured before and after correlation.
+    """
+    if metric not in frame.columns or f"{metric}_raw" not in frame.columns:
+        raise ValueError(f"{metric!r} was not measured before and after correlation")
+    fig, axes = plt.subplots(2, 2, figsize=figsize)
+    for ax, sfx, name in (
+        (axes[0, 0], "_raw", "raw"),
+        (axes[0, 1], "_corr", "corrected"),
+    ):
+        _draw_before_after_on_ax(
+            ax, frame, metric, {metric + sfx: ""},
+            f"{metric} after correlation ({name})", one_to_one=True,
+        )  # fmt: skip
+    _draw_before_after_on_ax(
+        axes[1, 0], frame, metric, {"ncc_median": ""},
+        "median NCC (ASP, stable ground)",
+        one_to_one=metric == "trial_peak_median",  # the only one that is an NCC
+    )  # fmt: skip
+    _draw_before_after_on_ax(
+        axes[1, 1], frame, metric,
+        {"nmad_corr_ew_m": "EW", "nmad_corr_ns_m": "NS"},
+        "NMAD after corrections (m, stable ground)",
+    )  # fmt: skip
+    if fig_name:
+        fig.suptitle(fig_name)
+    fig.tight_layout()
+    return fig
+
+
 def plot_similarity_validation(
     table: pd.DataFrame,
     n: int | None = None,
@@ -4274,7 +4579,10 @@ def plot_similarity_validation(
     ax.set_yticks(range(len(table.index)), table.index)
     for (y, x), v in np.ndenumerate(table.to_numpy(dtype=float)):
         if np.isfinite(v):
-            ax.text(x, y, f"{v:+.2f}", ha="center", va="center", fontsize=8)
+            color = "white" if abs(v) > 0.7 else "black"  # readable on dark cells
+            ax.text(
+                x, y, f"{v:+.2f}", ha="center", va="center", fontsize=8, color=color
+            )
     title = fig_name or "Similarity vs realised correlation (Spearman ρ)"
     if n is not None:
         title += f" — {n} couples"
