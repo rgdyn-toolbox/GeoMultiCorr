@@ -597,6 +597,73 @@ def test_forward_and_backward_pairs_are_averaged(session):
     assert orients == {"forward", "backward"}
 
 
+class TestValidationFigures:
+    """similarity_validation writes its own figures (TO_DO/05 B.4)."""
+
+    BASE = ["validation"]
+    AFTER = [
+        "before_after",
+        "before_after_coh_mean",
+        "before_after_trial_peak_median",
+        "before_after_trial_valid_frac",
+    ]
+
+    @staticmethod
+    def _names(session, fmt="png"):
+        out = session.pz_dir("TestPz", "figures") / "similarity"
+        prefix = "TestPz_similarity_"
+        return sorted(p.stem.removeprefix(prefix) for p in out.glob(f"*.{fmt}"))
+
+    def test_without_validation(self, correlated, caplog):
+        correlated.similarity_validation("TestPz")
+        assert self._names(correlated) == self.BASE
+        assert "Could not write" not in caplog.text
+
+    def test_with_validation(self, correlated, caplog_gmc):
+        plt.close("all")
+        correlated.similarity_validation(
+            "TestPz", validation=True, progress=False, formats=("png", "svg")
+        )
+        assert self._names(correlated) == sorted(self.BASE + self.AFTER)
+        assert self._names(correlated, "svg") == sorted(self.BASE + self.AFTER)
+        assert "Could not write" not in caplog_gmc.text
+        assert plt.get_fignums() == []
+
+    def test_before_the_corrections(self, session, caplog_gmc):
+        """The panels without data are left empty, the figures still exist."""
+        sim = session.compute_thumbs_similarity("TestPz", **KW)
+        _fake_correlate(session, sim.sort_values("score", ascending=False))
+        _write_asp_outputs(session, corrected=False)
+        session.similarity_validation("TestPz", validation=True, progress=False)
+        assert self._names(session) == sorted(self.BASE + self.AFTER)
+        assert "Could not write" not in caplog_gmc.text
+
+    def test_plots_false(self, correlated):
+        correlated.similarity_validation(
+            "TestPz", validation=True, progress=False, plots=False
+        )
+        assert self._names(correlated) == []
+
+    def test_too_few_couples(self, session):
+        sim = session.compute_thumbs_similarity("TestPz", **KW)
+        _fake_correlate(session, sim.head(2))
+        matched, table = session.similarity_validation("TestPz")
+        assert len(matched) == 2 and table.empty and self._names(session) == []
+
+    def test_a_failed_figure_never_raises(self, correlated, monkeypatch):
+        from geomulticorr.utils import gmc_functions
+
+        def _boom(*a, **k):
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(gmc_functions, "plot_similarity_before_after", _boom)
+        matched, _ = correlated.similarity_validation(
+            "TestPz", validation=True, progress=False
+        )
+        assert len(matched) == 6
+        assert self._names(correlated) == ["before_after", "validation"]
+
+
 def test_real_pair_fit_masks_are_named_stable(correlated):
     """The fit masks are -F_EW_stable.tif / -F_NS_stable.tif (not the old *mask names)."""
     pair = correlated.get_pairs()[0]
