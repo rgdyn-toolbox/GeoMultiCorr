@@ -39,8 +39,13 @@
   rasterstats, scikit-image, scikit-learn, matplotlib, plotly, ipywidgets, ipyleaflet, rich,
   requests, geoutils 0.2.5). Before, `pip install` gave a package that failed on import.
   - New extra `download` (pystac, pystac-client, planetary-computer, earthengine-api, geemap,
-    teledetection) for `data_sources/`. The `report` extra also lists `pyyaml` and `jinja2`, which
-    `report/` imports.
+    teledetection) for `data_sources/`.
+  - `pyyaml`, `pydantic>=2` and `jinja2` are main dependencies, so `gmc` works after a plain
+    `pip install geomulticorr` (it failed on `pydantic` before). The `cli` extra is removed; the
+    `report` extra keeps only `plutoprint`, for PDF reports.
+  - `.github/workflows/publish.yml`: a published GitHub release uploads to PyPI, a manual run to
+    TestPyPI (trusted publishing). It first checks that the tag matches `__version__`, runs
+    `twine check` and installs the wheel in a clean venv (`import geomulticorr`, `gmc --help`).
   - `[project.urls]`: homepage, documentation, changelog.
   - The sdist holds only `geomulticorr/`, `tests/` and README, LICENSE, CHANGELOG, CITATION
     (`only-include`): 5.8 MB instead of 153 MB, which was over PyPI's 100 MB limit (it picked up
