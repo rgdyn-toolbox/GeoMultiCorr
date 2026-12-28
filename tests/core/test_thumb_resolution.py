@@ -175,6 +175,17 @@ class TestThumbDelegates:
         assert ds is not None
         assert ds.RasterXSize == ds.RasterYSize
 
+    def test_get_ds_without_gdal_raises_with_install_hint(
+        self, thumb_file, monkeypatch
+    ):
+        """pip install has no osgeo: get_ds says how to get it."""
+        import geomulticorr.core.thumb as gmc_thumb
+
+        thumb = Thumb(thumb_file)  # built while GDAL is there; only get_ds needs it
+        monkeypatch.setattr(gmc_thumb, "gdal", None)
+        with pytest.raises(ImportError, match="conda install -c conda-forge gdal"):
+            thumb.get_ds()
+
     def test_get_raster_returns_a_geoutils_raster(self, thumb_file):
         import geoutils as gu
 

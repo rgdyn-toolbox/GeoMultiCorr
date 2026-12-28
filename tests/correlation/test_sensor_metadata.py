@@ -289,6 +289,16 @@ class TestGdalInfoJson:
         monkeypatch.setattr(ss.gdal, "Open", boom)
         assert _gdal_info_json(tmp_path / "x.tif") == {}
 
+    def test_without_gdal_gives_empty_dict(self, monkeypatch, tmp_path):
+        """pip install has no osgeo: the lookup gives {} and the caller falls back."""
+        path = tmp_path / "ok.tif"
+        with rasterio.open(
+            path, "w", driver="GTiff", width=2, height=2, count=1, dtype="uint8"
+        ) as dst:
+            dst.write(np.ones((1, 2, 2), dtype="uint8"))
+        monkeypatch.setattr(ss, "gdal", None)
+        assert _gdal_info_json(path) == {}  # a readable file, still {} without GDAL
+
     def test_readable_raster_gives_info(self, tmp_path):
         path = tmp_path / "ok.tif"
         with rasterio.open(
