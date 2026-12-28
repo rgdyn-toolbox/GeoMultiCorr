@@ -36,9 +36,13 @@ import re
 
 import pathlib
 
-from osgeo import gdal
 from datetime import datetime
 from typing import Iterable, Optional, Sequence
+
+try:  # optional: pip cannot install GDAL; without it the GDAL metadata lookup gives {}
+    from osgeo import gdal
+except ImportError:  # pragma: no cover - depends on the install
+    gdal = None
 
 # 1. Catalog of known sensors and their patterns
 SENSOR_CATALOG = [
@@ -303,7 +307,9 @@ _GENERIC_XML_TIME_PATTERNS: list[str] = [
 
 
 def _gdal_info_json(path: pathlib.Path) -> dict:
-    """Open with GDAL and return the JSON info dict; {} on failure."""
+    """Open with GDAL and return the JSON info dict; {} on failure or without GDAL."""
+    if gdal is None:
+        return {}
     try:
         ds = gdal.Open(str(path))
         return gdal.Info(ds, format="json") if ds is not None else {}

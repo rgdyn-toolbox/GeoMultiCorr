@@ -1,0 +1,80 @@
+name: publish
+
+# A published GitHub release goes to PyPI. A manual run (Actions tab, "Run workflow") goes to
+# TestPyPI, to try a version before tagging it. Both use trusted publishing: no API token, the
+# pending publishers on pypi.org / test.pypi.org name this file and the environments below.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      # PyPI never accepts the same version twice: stop before uploading if the tag and
+      # __version__ disagree (tag v0.9.6 <-> __version__ = "0.9.6").
+      - name: Check the tag matches __version__
+        if: github.event_name == 'release'
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' geomulticorr/__init__.py)
+          tag="${GITHUB_REF_NAME#v}"
+          echo "tag=$tag __version__=$version"
+          test "$tag" = "$version" || { echo "::error::tag $GITHUB_REF_NAME does not match __version__ $version"; exit 1; }
+
+      - name: Build the sdist and wheel
+        run: uv build
+
+      - name: Check the metadata
+        run: uvx twine check --strict dist/*
+
+      # Installs the wheel the way pip users will (no extras, no GDAL): it must import and gmc must start.
+      - name: Smoke test the wheel
+        run: |
+          uv venv -p 3.12 /tmp/smoke
+          VIRTUAL_ENV=/tmp/smoke uv pip install dist/*.whl
+          cd /tmp
+          /tmp/smoke/bin/python -c "import geomulticorr; print(geomulticorr.__version__)"
+          /tmp/smoke/bin/gmc --help
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  testpypi:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

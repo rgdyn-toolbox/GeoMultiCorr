@@ -40,3 +40,16 @@ repos:
         language: python
         types: [python]
         files: ^(geomulticorr|tests)/
+
+      # pixi.lock stores the metadata of pyproject.toml (geomulticorr is a path dependency), so a change
+      # to dependencies/extras/name there, or to pixi.toml, needs `pixi lock`. CI installs with --locked
+      # and fails otherwise. Without pixi (conda users, the pre-commit CI job) the hook skips; the
+      # `tests` job still enforces it.
+      - id: pixi-lock-check
+        name: Check pixi.lock is up to date
+        entry: >-
+          bash -c 'command -v pixi >/dev/null || { echo "pixi not found: check skipped"; exit 0; };
+          pixi lock --check || { echo "pixi.lock is out of date: run pixi lock, then git add pixi.lock"; exit 1; }'
+        language: system
+        files: ^(pixi\.toml|pixi\.lock|pyproject\.toml)$
+        pass_filenames: false

@@ -33,8 +33,12 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-from osgeo import gdal
 import geoutils as gu
+
+try:  # optional: pip cannot install GDAL; only Thumb.get_ds needs it
+    from osgeo import gdal
+except ImportError:  # pragma: no cover - depends on the install
+    gdal = None
 
 import geomulticorr.core.pair as gmc_pair
 from geomulticorr._logging import logger
@@ -279,7 +283,13 @@ sensor : {self.th_sensor}
 
         :return: GDAL dataset object.
         :rtype: osgeo.gdal.Dataset
+        :raises ImportError: GDAL (``osgeo``) is not installed.
         """
+        if gdal is None:
+            raise ImportError(
+                "Thumb.get_ds needs GDAL (osgeo). Install it with conda/mamba/pixi: "
+                "conda install -c conda-forge gdal"
+            )
         return gdal.Open(str(self.th_path))
 
     # END def
