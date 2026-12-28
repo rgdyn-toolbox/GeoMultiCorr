@@ -68,14 +68,6 @@ def parse_dt_days(value: int | str | None) -> int | None:
     form ``'<n><unit>'`` where unit is one of ``D`` (days), ``W`` (weeks),
     ``M`` (months ≈ 30 d), ``Y`` (years ≈ 365 d). Case-insensitive.
 
-    Examples::
-
-        parse_dt_days(30)     -> 30
-        parse_dt_days("30D")  -> 30
-        parse_dt_days("6M")   -> 180
-        parse_dt_days("1Y")   -> 365
-        parse_dt_days("2W")   -> 14
-
     :param value: Integer days, a duration string, or None.
     :returns: Days as an integer, or None when *value* was None.
     :raises ValueError: On anything else — a bare numeric string (the unit is
@@ -83,6 +75,14 @@ def parse_dt_days(value: int | str | None) -> int | None:
         float. Raising is deliberate: silently reinterpreting an unparseable
         threshold would filter a pair network in a way the caller did not ask
         for.
+
+    Example::
+
+        parse_dt_days(30)     -> 30
+        parse_dt_days("30D")  -> 30
+        parse_dt_days("6M")   -> 180
+        parse_dt_days("1Y")   -> 365
+        parse_dt_days("2W")   -> 14
     """
     if value is None or isinstance(value, int):
         return value

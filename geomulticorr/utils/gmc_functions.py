@@ -82,12 +82,9 @@ def outlier_filter(
 ) -> np.array:
     """Filter array value based on min & max threshold.
 
-    Args:
-        disp_array (np.array): 2D displacements array.
-        disp_threshold (tuple[int, float], optional): Min & max threshold values for filter. Defaults to (-10, 10).
-
-    Returns:
-        np.array: Filtered array.
+    :param disp_array: 2D displacements array.
+    :param disp_threshold: Min & max threshold values for filter. Defaults to (-10, 10).
+    :returns: Filtered array.
     """
     # TODO: add condition for open since we provide a text or pathlib object.
     diap_array_out = np.where(
@@ -106,13 +103,10 @@ def cc_threshold_fiter(
 ) -> np.array:
     """Filter array based on cross correlation (CC) threshold.
 
-    Args:
-        disp_array (np.array): 2D displacements array.
-        cc_array (np.array): 2D cross-correlation array.
-        cc_threshold (float, optional): min value for cross-correlation threshold. Defaults to 0.5.
-
-    Returns:
-        np.array: Filtered array.
+    :param disp_array: 2D displacements array.
+    :param cc_array: 2D cross-correlation array.
+    :param cc_threshold: min value for cross-correlation threshold. Defaults to 0.5.
+    :returns: Filtered array.
     """
     # Getting ncc map as boolean following threshold
     cc_arr_bool = np.where(cc_array >= cc_threshold, 1, 0)
@@ -181,12 +175,9 @@ def remove_destriping():
 def quick_view(array: np.array, ax: str = None, **plt_kwargs: any) -> None:
     """Quick view for 2D array. This function includes colorbar within the plot.
 
-    Args:
-        array (np.array): 2D np.array.
-        ax (str, optional): axis for subplots. Defaults to None.
-        **plt_kwargs (any): most common used parameters for figure plotting.
-    Return:
-        None
+    :param array: 2D np.array.
+    :param ax: axis for subplots. Defaults to None.
+    :param **plt_kwargs: most common used parameters for figure plotting.
     """
     if ax is None:
         ax = plt.gca()
@@ -363,11 +354,11 @@ def _draw_histogram_on_ax(
 
 
 def plot_diff_histogram(
-    diff_arrays,
-    array_keys,
-    error_metrics=None,
-    xlim=None,
-    ylim=None,
+    diff_arrays: list,
+    array_keys: list[str],
+    error_metrics: list[str] | None = None,
+    xlim: tuple | None = None,
+    ylim: tuple | None = None,
     figsize: tuple = (5, 5),
     alpha: float = 0.5,
     bins: int = 256,
@@ -377,33 +368,26 @@ def plot_diff_histogram(
 ):
     """Plot histograms of one or more displacement/difference arrays with metric annotations.
 
-    Parameters
-    ----------
-    diff_arrays : list of array-like
-        Arrays of displacement or difference values (NaNs and masked values allowed).
-    array_keys : list of str
-        Labels corresponding to each array.
-    error_metrics : list of {"nmad", "median", "mean", "std"}, optional
-        Metrics to annotate on the plot. Defaults to ['nmad', 'median'].
-    xlim, ylim : tuple or None
-        Explicit axis limits. Auto-computed when None.
-    figsize : tuple
-        Figure size in inches.
-    alpha : float
-        Histogram bar transparency.
-    bins : int
-        Number of histogram bins over the visible range, common to all arrays.
-    cmap : str, optional
-        Colormap to use for histogram bars (color sampled at array median).
-    cmaps : list of str, optional
-        Per-array colormaps (one per array). Overrides cmap.
-    colors : list, optional
-        Explicit list of colors for histogram bars (overrides cmaps and cmap).
-
-    Returns
-    -------
-    fig, ax, stats_list
-        Figure, axis, and list of per-array stats dicts.
+    :param diff_arrays: List of array-like of displacement or difference values
+        (NaNs and masked values allowed).
+    :param array_keys: List of str, labels corresponding to each array.
+    :param error_metrics: List of ``"nmad"``, ``"median"``, ``"mean"``,
+        ``"std"``; metrics to annotate on the plot. Defaults to
+        ['nmad', 'median'].
+    :param xlim: Explicit x-axis limits (tuple). Auto-computed when None.
+    :param ylim: Explicit y-axis limits (tuple). Auto-computed when None.
+    :param figsize: Figure size in inches.
+    :param alpha: Histogram bar transparency.
+    :param bins: Number of histogram bins over the visible range, common to all
+        arrays.
+    :param cmap: Colormap to use for histogram bars (color sampled at array
+        median).
+    :param cmaps: Per-array colormaps (one per array). Overrides cmap.
+    :param colors: Explicit list of colors for histogram bars (overrides cmaps
+        and cmap).
+    :returns: ``fig, ax, stats_list``: figure, axis, and list of per-array stats
+        dicts.
+    :raises ValueError: ``diff_arrays`` and ``array_keys`` differ in length.
     """
     if len(diff_arrays) != len(array_keys):
         raise ValueError("diff_arrays and array_keys must have the same length.")
@@ -431,13 +415,16 @@ def plot_diff_histogram(
 
 
 def get_rounded_limits(
-    raster, round_to: float | None = None, symmetric: bool = True
+    raster: gu.Raster, round_to: float | None = None, symmetric: bool = True
 ) -> float:
     """Return a display limit for a raster based on the 95th percentile of absolute values.
 
-    Args:
-        round_to: If given, round the limit *up* to the nearest multiple of this value.
-                  If ``None`` (default), return the raw 95th-percentile value.
+    :param raster: Raster whose values are examined; masked and non-finite
+        pixels are ignored.
+    :param round_to: If given, round the limit *up* to the nearest multiple of
+        this value. If ``None`` (default), return the raw 95th-percentile value.
+    :param symmetric: Not used by the function.
+    :returns: The display limit.
     """
     arr = np.ma.compressed(raster.data)  # masked (nodata) pixels must not count
     arr = arr[np.isfinite(arr)]
@@ -532,9 +519,11 @@ def _bin_disp_by_predictor(
 
     Bands with fewer than ``min_pixels`` valid pixels are dropped.
 
-    Returns
-    -------
-    (bin_centers, medians, nmads) as 1-D float arrays.
+    :param disp_vals: 1-D array of displacement values.
+    :param pred_vals: 1-D array of predictor values, aligned with ``disp_vals``.
+    :param edges: Edges of the predictor bands.
+    :param min_pixels: Minimum pixel count required to keep a band.
+    :returns: ``(bin_centers, medians, nmads)`` as 1-D float arrays.
     """
     finite = np.isfinite(disp_vals) & np.isfinite(pred_vals)
     disp_vals, pred_vals = disp_vals[finite], pred_vals[finite]
@@ -697,7 +686,6 @@ def shared_disp_limit(
     :param round_to: Rounding step, in metres.
     :param preview_px: Decimation applied first, as in the figures.
     :returns: The limit; the maps are drawn over ``[-limit, limit]``.
-    :rtype: float
     """
     return max(
         get_rounded_limits(_preview(r, preview_px), round_to=round_to)
@@ -729,13 +717,21 @@ def _draw_disp_density_on_ax(
 ) -> dict:
     """Draw the EW-vs-NS density (hexbin), its NMAD ellipse and its colorbar.
 
-    *like* is the dict returned for another panel: its cells and colour scale
-    are reused, so that the pixel counts of the two panels can be compared.
-
+    :param ax: Target matplotlib Axes.
+    :param xDisp: EW displacement raster.
+    :param yDisp: NS displacement raster.
+    :param vlim_x: The x axis spans ``[-vlim_x, vlim_x]``.
+    :param vlim_y: The y axis spans ``[-vlim_y, vlim_y]``.
+    :param title: Panel title.
+    :param gridsize: Hexbin grid size.
+    :param cmap: Hexbin colormap.
+    :param nmad_multiplier: Half-axes of the ellipse, in number of NMAD.
+    :param log_scale: Logarithmic colour scale.
+    :param like: The dict returned for another panel: its cells and colour scale
+        are reused, so that the pixel counts of the two panels can be compared.
     :returns: ``{"nmad_ew", "nmad_ns", "extent", "clim"}``; the NMAD is that of
         the drawn pixels (display quality), ``extent`` and ``clim`` are ``None``
         when no pixel is valid.
-    :rtype: dict
     """
     x_flat = np.ma.filled(xDisp.data, np.nan).ravel()
     y_flat = np.ma.filled(yDisp.data, np.nan).ravel()
@@ -816,12 +812,25 @@ def _draw_disp_panels_on_ax(
 ) -> dict:
     """Draw the panels common to the raw, final and dashboard figures.
 
-    *axs* maps ``xDisp``, ``yDisp``, ``ncc``, ``xyDisp_hist`` and
-    ``xyDisp_comp`` to Axes; the rasters are already decimated. *label* starts
-    the map titles (``"Raw"``, ``"Corr."``).
-
+    :param axs: Maps ``xDisp``, ``yDisp``, ``ncc``, ``xyDisp_hist`` and
+        ``xyDisp_comp`` to Axes.
+    :param xDisp: EW displacement raster, already decimated.
+    :param yDisp: NS displacement raster, already decimated.
+    :param ncc: Correlation coefficient raster, already decimated, or ``None``.
+    :param vlim_x: Colour limit of the EW map and x limit of the density.
+    :param vlim_y: Colour limit of the NS map and y limit of the density.
+    :param label: Starts the map titles (``"Raw"``, ``"Corr."``).
+    :param cmap_ew: Colormap of the EW map.
+    :param cmap_ns: Colormap of the NS map.
+    :param cmap_cc: Colormap of the NCC map.
+    :param hexbin_gridsize: Grid size of the density panel.
+    :param hexbin_cmap: Colormap of the density panel.
+    :param hexbin_nmad_multiplier: Half-axes of the density ellipse, in number
+        of NMAD.
+    :param hexbin_log_scale: Logarithmic colour scale of the density panel.
+    :param hist_title: Title of the histogram panel.
+    :param density_title: Title of the density panel.
     :returns: The dict of :func:`_draw_disp_density_on_ax`.
-    :rtype: dict
     """
     for key, raster, cmap, vlim, comp in (
         ("xDisp", xDisp, cmap_ew, vlim_x, "EW"),
@@ -957,10 +966,18 @@ def plot_show_final_results(
     :param vlim: Colour limit in metres, normally :func:`shared_disp_limit` of
         the raw maps. ``None`` takes it from the corrected maps.
     :param nmad_text: Second title line, e.g. the NMAD before → after.
+    :param figsize: Figure size.
+    :param cmap_ew: Colormap of the EW map.
+    :param cmap_ns: Colormap of the NS map.
+    :param cmap_cc: Colormap of the NCC map.
     :param fig_name: Title, normally the ``pa_key``.
+    :param hexbin_gridsize: Grid size of the density panel.
+    :param hexbin_cmap: Colormap of the density panel.
+    :param hexbin_nmad_multiplier: Half-axes of the density ellipse, in number
+        of NMAD.
+    :param hexbin_log_scale: Logarithmic colour scale of the density panel.
     :param preview_px: Decimation target; ``None`` draws at full resolution.
     :returns: The figure; the caller saves and closes it.
-    :rtype: matplotlib.figure.Figure
     """
     xDisp = _preview(xDisp, preview_px)
     yDisp = _preview(yDisp, preview_px)
@@ -1029,11 +1046,11 @@ def plot_show_corrected_results(
 ) -> plt.Figure:
     """Corrected-displacement dashboard (3×3) with stable-area panels.
 
-    Layout
-    ------
-    EW disp   | NS disp             | EW-vs-NS density, all corrected pixels
-    EW stable | NS stable           | EW-vs-NS density, stable area
-    NCC       | histograms, all     | histograms, stable area
+    Layout::
+
+        EW disp   | NS disp             | EW-vs-NS density, all corrected pixels
+        EW stable | NS stable           | EW-vs-NS density, stable area
+        NCC       | histograms, all     | histograms, stable area
 
     The *stable* panels show the corrected displacement with non-stable pixels
     masked out (the pixels the corrections were fitted on).  ``x_stable`` /
@@ -1151,7 +1168,6 @@ def plot_correction_gain(
     :param figsize: Figure size, ignored when *ax* is given.
     :param ax: Axes to draw into; a new figure is created when ``None``.
     :returns: ``(fig, ax)``; the caller saves and closes the figure.
-    :rtype: tuple
     :raises ValueError: The pair has no correction statistics.
     """
     from geomulticorr.utils._corrections_frame import (
@@ -1206,7 +1222,6 @@ def plot_corrections_summary(
         the median gain.
     :param figsize: Figure size.
     :returns: The figure; the caller saves and closes it.
-    :rtype: matplotlib.figure.Figure
     :raises ValueError: No pair has an NMAD before and after the corrections.
     """
     from geomulticorr.utils._corrections_frame import (
@@ -1290,10 +1305,10 @@ def plot_median_centering(
 ) -> plt.Figure:
     """3-col × 2-row control figure for a MedianCentering correction step.
 
-    Layout
-    ------
-    a) EW before  |  b) EW after  |  c) EW histograms before / after
-    d) NS before  |  e) NS after  |  f) NS histograms before / after
+    Layout::
+
+        a) EW before  |  b) EW after  |  c) EW histograms before / after
+        d) NS before  |  e) NS after  |  f) NS histograms before / after
 
     Rasters are decimated to *preview_px* before drawing (see :func:`_preview`);
     pass ``preview_px=None`` to render at full resolution.
@@ -1444,11 +1459,11 @@ def plot_directional_bias_correction(
     (``profile_centers`` / ``profile_median`` / ``profile_fitted``), with
     before (dashed) and residual after (solid) on each.
 
-    Layout
-    ------
-    a) EW before  |  b) EW bias  |  c) EW after  |  d) EW histogram
-    e) NS before  |  f) NS bias  |  g) NS after  |  h) NS histogram
-    i) EW seam profile  |  i) EW seam profile  |  j) NS seam profile  |  j) NS seam profile
+    Layout::
+
+        a) EW before  |  b) EW bias  |  c) EW after  |  d) EW histogram
+        e) NS before  |  f) NS bias  |  g) NS after  |  h) NS histogram
+        i) EW seam profile  |  i) EW seam profile  |  j) NS seam profile  |  j) NS seam profile
 
     Raster panels are decimated to *preview_px* before drawing (see
     :func:`_preview`); pass ``preview_px=None`` to render at full resolution.
@@ -1688,10 +1703,10 @@ def plot_ramp_correction(
 
     The ramp shown is the surface that was subtracted (before − after).
 
-    Layout
-    ------
-    a) EW before  |  b) EW ramp  |  c) EW after  |  d) EW histograms before / after
-    e) NS before  |  f) NS ramp  |  g) NS after  |  h) NS histograms before / after
+    Layout::
+
+        a) EW before  |  b) EW ramp  |  c) EW after  |  d) EW histograms before / after
+        e) NS before  |  f) NS ramp  |  g) NS after  |  h) NS histograms before / after
 
     Rasters are decimated to *preview_px* before drawing (see :func:`_preview`);
     pass ``preview_px=None`` to render at full resolution.
@@ -1991,11 +2006,11 @@ def plot_destriping_correction(
     (EW & NS, side-by-side) from ``step_ew.meta`` / ``step_ns.meta``
     (``profile_raw`` vs fitted ``profile_model`` vs residual).
 
-    Layout
-    ------
-    a) EW before  |  b) EW undulation  |  c) EW after  |  d) EW histogram
-    e) NS before  |  f) NS undulation  |  g) NS after  |  h) NS histogram
-    i) EW stripe profile  |  i) EW stripe profile  |  j) NS stripe profile  |  j) NS stripe profile
+    Layout::
+
+        a) EW before  |  b) EW undulation  |  c) EW after  |  d) EW histogram
+        e) NS before  |  f) NS undulation  |  g) NS after  |  h) NS histogram
+        i) EW stripe profile  |  i) EW stripe profile  |  j) NS stripe profile  |  j) NS stripe profile
 
     Raster panels are decimated to *preview_px* before drawing (see
     :func:`_preview`); pass ``preview_px=None`` to render at full resolution.
@@ -2174,20 +2189,13 @@ def plot_disp_vs_elev_raw(
 ) -> tuple[plt.Figure, plt.Axes]:
     """Scatter plot of displacement vs elevation with a linear regression overlay.
 
-    Parameters
-    ----------
-    disp_vals, elev_vals : np.ndarray
-        1-D arrays of valid (finite) displacement and elevation values.
-    xlabel, ylabel : str
-        Axis labels.
-    fig_name : str or None
-        Optional figure title.
-    figsize : tuple
-        Figure size in inches.
-
-    Returns
-    -------
-    fig, ax
+    :param disp_vals: 1-D array of valid (finite) displacement values.
+    :param elev_vals: 1-D array of valid (finite) elevation values.
+    :param xlabel: x axis label.
+    :param ylabel: y axis label.
+    :param fig_name: Optional figure title.
+    :param figsize: Figure size in inches.
+    :returns: ``fig, ax``.
     """
     slope, intercept, r, p, _ = linregress(disp_vals, elev_vals)
 
@@ -2232,26 +2240,16 @@ def plot_disp_vs_elev_bins(
     and NMAD of *disp_vals* within each band.  Bins with fewer than
     *min_pixels* pixels are silently dropped.
 
-    Parameters
-    ----------
-    disp_vals, elev_vals : np.ndarray
-        1-D arrays of valid (finite) displacement and elevation values.
-    n_bins : int
-        Number of equal-width elevation bins.
-    min_pixels : int
-        Minimum pixel count required to include a bin.
-    xlabel, ylabel : str
-        Axis labels.
-    fig_name : str or None
-        Optional figure title.
-    figsize : tuple
-        Figure size in inches.
-    color : str
-        Line and fill colour.
-
-    Returns
-    -------
-    fig, ax
+    :param disp_vals: 1-D array of valid (finite) displacement values.
+    :param elev_vals: 1-D array of valid (finite) elevation values.
+    :param n_bins: Number of equal-width elevation bins.
+    :param min_pixels: Minimum pixel count required to include a bin.
+    :param xlabel: x axis label.
+    :param ylabel: y axis label.
+    :param fig_name: Optional figure title.
+    :param figsize: Figure size in inches.
+    :param color: Line and fill colour.
+    :returns: ``fig, ax``.
     """
     edges = np.linspace(elev_vals.min(), elev_vals.max(), n_bins + 1)
     bin_centers, medians, nmads = _bin_disp_by_predictor(
@@ -2293,28 +2291,18 @@ def plot_disp_vs_elev_hexbin(
 ) -> tuple[plt.Figure, plt.Axes]:
     """2-D density hexbin plot of displacement vs elevation.
 
-    Parameters
-    ----------
-    disp_vals, elev_vals : np.ndarray
-        1-D arrays of valid (finite) displacement and elevation values.
-    gridsize : int
-        Number of hexagons along the x-axis.
-    mincnt : int
-        Minimum count per hexagon to display.
-    cmap : str
-        Matplotlib colormap name.
-    log_scale : bool
-        If ``True``, use logarithmic colour scaling (``bins='log'``).
-    xlabel, ylabel : str
-        Axis labels.
-    fig_name : str or None
-        Optional figure title.
-    figsize : tuple
-        Figure size in inches.
-
-    Returns
-    -------
-    fig, ax
+    :param disp_vals: 1-D array of valid (finite) displacement values.
+    :param elev_vals: 1-D array of valid (finite) elevation values.
+    :param gridsize: Number of hexagons along the x-axis.
+    :param mincnt: Minimum count per hexagon to display.
+    :param cmap: Matplotlib colormap name.
+    :param log_scale: If ``True``, use logarithmic colour scaling
+        (``bins='log'``).
+    :param xlabel: x axis label.
+    :param ylabel: y axis label.
+    :param fig_name: Optional figure title.
+    :param figsize: Figure size in inches.
+    :returns: ``fig, ax``.
     """
     fig, ax = plt.subplots(figsize=figsize)
     if fig_name:
@@ -2345,13 +2333,10 @@ def sample_raster(
 ) -> gpd.GeoDataFrame:
     """Tool for sampling raster file.
 
-    Args:
-        points_fn (gpd.GeoDataFrame | str | pathlib.Path): GeoDataFrame of XYZ points.
-        raster_fn (rasterio.io.DatasetReader | str | pathlib.Path): Raster dataset.
-        with_buffer (int | float, optional): Buffer radius in raster units. Defaults to None.
-
-    Returns:
-        gpd.GeoDataFrame: Return the same GeoDataFrame of XYZ points with a new column containing sampled values based on point or buffer strategy.
+    :param points_fn: GeoDataFrame of XYZ points.
+    :param raster_fn: Raster dataset.
+    :param with_buffer: Buffer radius in raster units. Defaults to None.
+    :returns: Return the same GeoDataFrame of XYZ points with a new column containing sampled values based on point or buffer strategy.
     """
     # TODO: This function suppose that each GeoDataFrame contain a column named point_id.
     # Check input format
@@ -2519,6 +2504,7 @@ def _draw_pairs_network_on_ax(
         ``forward-backward`` emit each couple twice).  Defaults to ``False`` so
         the arc density matches the number of pairs actually built.
     :returns: ``{"n_pairs", "n_dates", "mappable", "legend_handles", "legend_title"}``.
+    :raises ValueError: The pairs frame is empty.
     """
     if dedupe:
         frame = unique_couples(frame)
@@ -2648,7 +2634,7 @@ def plot_pairs_network(
     :param color_by: ``"sensor"`` | ``"pzone"`` | ``"direction"`` | ``"dt"``.
     :param fig_name: Optional title; a pair/date count title is used when omitted.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_pairs_network_on_ax` (``linewidth``,
+    :param **style: Forwarded to :func:`_draw_pairs_network_on_ax` (``linewidth``,
         ``alpha``, ``n_bezier_points``, ``node_size``, ``cmap_dt``, ``dedupe``).
     :returns: ``(fig, ax)``.
     """
@@ -2690,7 +2676,7 @@ def plot_pairs_network(
 
 
 def _draw_pairs_chord_on_ax(
-    ax,
+    ax: plt.Axes,
     frame: pd.DataFrame,
     *,
     cmap: str = "jet",
@@ -2736,16 +2722,25 @@ def _draw_pairs_chord_on_ax(
     :param cmap: Colormap of the time ring.
     :param n_color_segments: Ring resolution — drawn as one ``pcolormesh``, so
         raising it costs almost nothing.
-    :param outer_radius, ring_width: Ring geometry.
+    :param outer_radius: Ring geometry: outer radius.
+    :param ring_width: Ring geometry: width.
     :param link_radius: Radius of the chord endpoints; defaults to the ring
         mid-radius.
     :param label_radius: Radius of the year labels.
-    :param show_year_ticks, year_tick_*: The ``|`` marks at Jan 1 of each year.
-    :param show_year_labels, year_label_*: Year text around the ring.
-    :param link_color, link_linewidth, link_alpha: Chord styling.
+    :param show_year_ticks: Draw the ``|`` marks at Jan 1 of each year.
+    :param year_tick_length: Length of the year marks.
+    :param year_tick_linewidth: Line width of the year marks.
+    :param year_tick_color: Colour of the year marks.
+    :param show_year_labels: Draw the year text around the ring.
+    :param year_label_fontsize: Font size of the year text.
+    :param year_label_color: Colour of the year text.
+    :param link_color: Chord colour.
+    :param link_linewidth: Chord line width.
+    :param link_alpha: Chord opacity.
     :param link_curvature: 0 → chords hug the rim, 1 → antipodal chords pass
         through the centre.
-    :param border_color, border_linewidth: The two ring outlines.
+    :param border_color: Colour of the two ring outlines.
+    :param border_linewidth: Line width of the two ring outlines.
     :param show_arrows: Draw an arrowhead per chord pointing from the left image
         to the right image of the pair.  Off by default — past roughly 150 chords
         the heads crowd each other.
@@ -2753,15 +2748,19 @@ def _draw_pairs_chord_on_ax(
         Mid-chord by default: chord *endpoints* coincide with the acquisition
         angles, so end-placed heads from many pairs would pile up on a few points.
     :param arrow_size: Arrow length in data units (the ring has radius 1).
-    :param arrow_width, arrow_color, arrow_alpha: Arrow styling; the colour and
-        opacity default to a stronger version of the chord's own.
-    :param show_date_nodes, node_size: Optional markers at each acquisition date.
+    :param arrow_width: Arrow styling: shaft width.
+    :param arrow_color: Arrow styling: colour; the colour and opacity default to
+        a stronger version of the chord's own.
+    :param arrow_alpha: Arrow styling: opacity; see ``arrow_color``.
+    :param show_date_nodes: Draw optional markers at each acquisition date.
+    :param node_size: Size of the date markers.
     :param xylim: Axis half-extent, leaving room for the labels.
     :param n_bezier_points: Samples per chord.
     :param dedupe: Drop duplicate unordered couples — ``True`` by default because
         overplotting the same chord twice doubles its effective opacity.
     :returns: ``{"n_pairs", "n_dates", "scale", "mappable", "legend_handles",
         "legend_title"}``.
+    :raises ValueError: Fewer than two distinct acquisition dates.
     """
     if dedupe:
         frame = unique_couples(frame)
@@ -2920,7 +2919,7 @@ def plot_pairs_chord(
     :param figsize: Figure size in inches (ignored when *ax* is given).
     :param fig_name: Optional title; a pair/date count title is used when omitted.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_pairs_chord_on_ax` — see there for the
+    :param **style: Forwarded to :func:`_draw_pairs_chord_on_ax` — see there for the
         full list of geometry and styling parameters.
     :returns: ``(fig, ax)``.
     """
@@ -2968,6 +2967,7 @@ def _draw_pairs_baseline_on_ax(
     :param cmap_dt: Colormap used when ``color_by="dt"``.
     :param dedupe: Drop duplicate unordered couples before plotting.
     :returns: ``{"n_pairs", "n_dates", "mappable", "legend_handles", "legend_title"}``.
+    :raises ValueError: The pairs frame is empty.
     """
     if dedupe:
         frame = unique_couples(frame)
@@ -3061,7 +3061,7 @@ def plot_pairs_baseline(
     :param color_by: ``"direction"`` | ``"sensor"`` | ``"pzone"`` | ``"dt"``.
     :param fig_name: Optional title; a pair/date count title is used when omitted.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_pairs_baseline_on_ax`.
+    :param **style: Forwarded to :func:`_draw_pairs_baseline_on_ax`.
     :returns: ``(fig, ax)``.
     """
     if ax is None:
@@ -3123,6 +3123,7 @@ def _draw_pairs_dt_hist_on_ax(
     :param alpha: Bar opacity.
     :param dedupe: Drop duplicate unordered couples before binning.
     :returns: ``{"n_pairs", "n_dates", "mappable", "legend_handles", "legend_title"}``.
+    :raises ValueError: The pairs frame is empty.
     """
     if dedupe:
         frame = unique_couples(frame)
@@ -3209,7 +3210,7 @@ def plot_pairs_dt_hist(
     :param figsize: Figure size in inches (ignored when *ax* is given).
     :param fig_name: Optional title; a pair/date count title is used when omitted.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_pairs_dt_hist_on_ax` (``nbins``,
+    :param **style: Forwarded to :func:`_draw_pairs_dt_hist_on_ax` (``nbins``,
         ``split_direction``, ``show_stats``, ``alpha``, ``dedupe``).
     :returns: ``(fig, ax)``.
     """
@@ -3355,7 +3356,7 @@ def plot_inversion_weights(
     :param figsize: Figure size in inches (ignored when *ax* is given).
     :param fig_name: Optional title; a pair-count title is used when omitted.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_inversion_weights_on_ax`
+    :param **style: Forwarded to :func:`_draw_inversion_weights_on_ax`
         (``directions``, ``alpha``, ``markersize``).
     :returns: ``(fig, ax)``.
     """
@@ -3493,7 +3494,11 @@ def plot_cumulative_time_series(
     :param ax: A ``(n_components, n_points)`` array of Axes to draw into;
         ``None`` creates the figure.
     :param sharex: Share the time axis down each column.
+    :param markersize: Marker size of the line points.
+    :param alpha_band: Opacity of the band.
     :returns: The :class:`matplotlib.figure.Figure`.
+    :raises ValueError: ``frames`` is empty, no ``point_id`` is found in any
+        frame, or ``ax`` does not have the shape ``(n_components, n_points)``.
     """
     if not frames:
         raise ValueError("frames is empty — pass {label: extract() frame}")
@@ -3747,7 +3752,7 @@ def plot_correlation_design_map(
     :param figsize: Figure size in inches (ignored when *ax* is given).
     :param fig_name: Optional title.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_correlation_design_map_on_ax`.
+    :param **style: Forwarded to :func:`_draw_correlation_design_map_on_ax`.
     :returns: ``(fig, ax)``.
     """
     if ax is None:
@@ -3859,7 +3864,7 @@ def plot_correlation_kernel_search(
     :param figsize: Figure size in inches (ignored when *ax* is given).
     :param fig_name: Optional title.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_correlation_kernel_search_on_ax`.
+    :param **style: Forwarded to :func:`_draw_correlation_kernel_search_on_ax`.
     :returns: ``(fig, ax)``.
     """
     if ax is None:
@@ -3924,7 +3929,7 @@ def plot_correlation_snr(
     :param figsize: Figure size in inches (ignored when *ax* is given).
     :param fig_name: Optional title.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_correlation_snr_on_ax`.
+    :param **style: Forwarded to :func:`_draw_correlation_snr_on_ax`.
     :returns: ``(fig, ax)``.
     """
     if ax is None:
@@ -3990,7 +3995,7 @@ def plot_correlation_cost(
     :param figsize: Figure size in inches (ignored when *ax* is given).
     :param fig_name: Optional title.
     :param ax: Draw into an existing Axes instead of creating a figure.
-    :param style: Forwarded to :func:`_draw_correlation_cost_on_ax`.
+    :param **style: Forwarded to :func:`_draw_correlation_cost_on_ax`.
     :returns: ``(fig, ax)``.
     """
     if ax is None:
@@ -4151,6 +4156,7 @@ def plot_similarity_selection(
     :param fig_name: Optional title.
     :param cell_in: Inches per thumb.
     :returns: The figure.
+    :raises ValueError: ``metric`` is not a column of the similarity frame.
     """
     from geomulticorr.similarity.selection import thumb_order, thumb_sensors
 
