@@ -16,6 +16,22 @@ repos:
     hooks:
       - id: black
 
+  # reST docstrings (:param:, :returns:, :raises:; no :type:/:rtype:, the types come from the annotations).
+  # Violations older than the hook are listed in .pydoclint-baseline.txt; fixed ones drop out by themselves.
+  - repo: https://github.com/jsh9/pydoclint
+    rev: 0.12.1
+    hooks:
+      - id: pydoclint
+        files: ^geomulticorr/
+        require_serial: true    # parallel batches would overwrite each other's baseline
+        args:
+          - --style=sphinx
+          - --check-style-mismatch=True
+          - --arg-type-hints-in-docstring=False
+          - --check-return-types=False
+          - --check-yield-types=False
+          - --baseline=.pydoclint-baseline.txt
+
   - repo: local
     hooks:
       - id: check-license-header

@@ -97,7 +97,6 @@ def grid_key(raster) -> tuple:
     :param raster: Any object exposing ``.data`` and, ideally, ``.transform``
         and ``.crs`` — a :class:`geoutils.Raster` or a compatible stand-in.
     :returns: Tuple usable for equality comparison and as a dict key.
-    :rtype: tuple
     """
     transform = getattr(raster, "transform", None)
     crs = getattr(raster, "crs", None)
@@ -122,7 +121,6 @@ def grids_match(a, b) -> bool:
     :param a: First raster.
     :param b: Second raster.
     :returns: ``True`` when shape, transform and CRS all agree.
-    :rtype: bool
     """
     return grid_key(a) == grid_key(b)
 
@@ -135,7 +133,6 @@ def describe_grid(raster) -> str:
     :param raster: Raster to describe.
     :returns: Compact description; degrades gracefully when the transform or
         CRS is absent.
-    :rtype: str
     """
     shape = _shape_of(raster)
     parts = ["x".join(str(n) for n in reversed(shape))]
@@ -170,9 +167,8 @@ def regrid_to_ref(src, ref, resampling: str = "bilinear"):
     :param resampling: Resampling method passed to
         :meth:`geoutils.Raster.reproject`.  Defaults to ``"bilinear"``, which
         is also geoutils' own default.
-    :returns: ``(raster, regridded)`` — the raster on *ref*'s grid, and whether
-        a reprojection actually happened.
-    :rtype: tuple
+    :returns: Tuple ``(raster, regridded)`` — the raster on *ref*'s grid, and
+        whether a reprojection actually happened.
     """
     if grids_match(src, ref):
         return src, False
@@ -208,12 +204,10 @@ def write_binary_raster(
 
     :param array: Boolean or 0/1 array.  A leading singleton band axis is
         squeezed away.
-    :type array: numpy.ndarray
     :param transform: Affine geotransform for the output.
     :param crs: Coordinate reference system for the output.
     :param path: Destination ``.tif`` path.
     :returns: The path written.
-    :rtype: pathlib.Path
     """
     path = pathlib.Path(path)
     arr = np.asarray(array)

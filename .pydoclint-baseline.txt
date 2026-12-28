@@ -1,0 +1,752 @@
+geomulticorr/_logging.py
+    DOC111: Function `severity`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `quiet`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC405: Function `quiet` has both "return" and "yield" statements. Please use Generator[YieldType, SendType, ReturnType] as the return type annotation, and put your yield type in YieldType and return type in ReturnType. More details in https://jsh9.github.io/pydoclint/notes_generator_vs_iterator.html
+--------------------
+geomulticorr/cli/config.py
+    DOC101: Function `load_config`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `load_config`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [path: str | pathlib.Path].
+    DOC201: Function `load_config` does not have a return section in docstring
+    DOC503: Function `load_config` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: ['FileNotFoundError', 'ValueError', 'pydantic.ValidationError']. Raised exceptions in the body: ['FileNotFoundError', 'ValueError'].
+    DOC201: Function `template_config` does not have a return section in docstring
+    DOC501: Function `template_config` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `template_config` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+--------------------
+geomulticorr/cli/main.py
+    DOC101: Function `run_stages`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `run_stages`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `run_stages`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [cfg: RunConfig, report: bool, run_dir: pathlib.Path, stages: Sequence[str]].
+--------------------
+geomulticorr/cli/registry.py
+    DOC101: Function `build_filter_pipeline`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `build_filter_pipeline`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [specs: list].
+    DOC201: Function `build_filter_pipeline` does not have a return section in docstring
+--------------------
+geomulticorr/core/_batch_report.py
+    DOC111: Function `log_failures`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `log_skipped`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `log_done`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Function `log_done`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**counts: int]. Arguments in the docstring but not in the function signature: [counts: ].
+    DOC111: Method `BatchWarnings.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+--------------------
+geomulticorr/core/_project.py
+    DOC501: Function `create_geodatabase` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `create_geodatabase` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['FileExistsError'].
+--------------------
+geomulticorr/core/console/progress.py
+    DOC111: Function `set_progress_backend`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC502: Function `set_progress_backend` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC111: Method `BatchProgress.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC502: Method `BatchProgress.__init__` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC111: Method `BatchProgress.track`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC402: Method `BatchProgress.track` has "yield" statements, but the docstring does not have a "Yields" section
+    DOC111: Method `BatchProgress.advance`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+--------------------
+geomulticorr/core/pair.py
+    DOC301: Class `Pair`: __init__() should not have a docstring; please combine it with the docstring of the class
+    DOC106: Method `Pair.clip`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.clip`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.clip`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `Pair.launch_correlation`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.launch_correlation`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.launch_correlation`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `Pair.corr`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.corr`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.corr`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `Pair.corr_eval`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.corr_eval`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.corr_eval`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `Pair.save_corrdata`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.save_corrdata`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.save_corrdata`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC502: Method `Pair.compute_magnitude` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC201: Method `Pair.derived_path` does not have a return section in docstring
+    DOC502: Method `Pair.derived_path` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC107: Method `Pair.write_derived`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC003: Function/method `save_correction_masks`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Pair.extract_raw_displacements`: Docstring contains fewer arguments than in function signature.
+    DOC111: Method `Pair.extract_raw_displacements`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `Pair.extract_raw_displacements`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [out_dtype: str, out_nodata: float].
+    DOC502: Method `Pair.extract_raw_displacements` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC106: Method `Pair.pa_full`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.pa_full`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.pa_full`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `Pair.vectorize_moving_areas`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.vectorize_moving_areas`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.vectorize_moving_areas`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC202: Method `Pair.vectorize_moving_areas` has a return section in docstring, but there are no return statements or annotations
+    DOC502: Method `Pair.vectorize_moving_areas` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC106: Method `Pair.get_interesting_geoim`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.get_interesting_geoim`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.get_interesting_geoim`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `Pair.get_slice`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.get_slice`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.get_slice`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `Pair.get_slices`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Pair.get_slices`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Pair.get_slices`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+--------------------
+geomulticorr/core/pzone.py
+    DOC003: Function/method `_strategy_pair_indices`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_pairs_with_strategy`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/core/session.py
+    DOC003: Function/method `_correct_one_pair`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `_correct_one_pair`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `_correct_one_pair`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [ew_corr: , ns_corr: ]. Arguments in the docstring but not in the function signature: [ew_corr, ns_corr: ].
+    DOC003: Function/method `re_searcher`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `open_gmc_session`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `_write_effective_plans`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `_write_effective_plans`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `_write_effective_plans`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [inputs: list[tuple], name: str | None, overrides: dict, plan_document: dict, scalars: dict, session: ].
+    DOC301: Class `Session`: __init__() should not have a docstring; please combine it with the docstring of the class
+    DOC003: Function/method `pz_dir`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `find_qgis_binary`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `open_qgis_project`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_thumbs_overview`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_thumbs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_pairs_overview`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_pairs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_failed_pairs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_pzones_overview`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_pzones`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_geomorphs_overview`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_geomorphs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_xzone`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_pairs_overview_on_period`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_pairs_on_period`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_spine`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_dems`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_pzone_vector`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_normalize_vector_source`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `build_reference_grid`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_reference_grid`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `build_reference_dem`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `load_moving_areas`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_moving_areas`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session._similarity_trace_path`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session._similarity_trace_path`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [image_type: str, pz_name: str].
+    DOC201: Method `Session._similarity_trace_path` does not have a return section in docstring
+    DOC003: Function/method `compute_thumbs_similarity`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `load_thumbs_similarity`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_similarity_outcomes`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session._similarity_outcomes`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session._similarity_outcomes`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [image_type: str, pz_name: str].
+    DOC003: Function/method `_similarity_after_correlation`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session._similarity_after_correlation`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session._similarity_after_correlation`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [image_type: str, overwrite: bool, progress: bool, pz_name: str, sim: pd.DataFrame].
+    DOC003: Function/method `similarity_validation`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC103: Method `Session.explore_similarity_pairs`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**defaults: ]. Arguments in the docstring but not in the function signature: [defaults: ].
+    DOC501: Method `Session.explore_similarity_pairs` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Method `Session.explore_similarity_pairs` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['TypeError', 'ValueError'].
+    DOC101: Method `Session.save_similarity_figure`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session.save_similarity_figure`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**selection: ].
+    DOC003: Function/method `insert_pzone`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `insert_pzone_from_file`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `update_vector_data_session`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `update_thumbs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `register_existing_thumbs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `validate_all_thumbs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `sync_pairs_stats`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `sync_corrected_stats`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `corrections_gain_frame`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `plot_corrections_summary`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `sync_pairs_weights`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `update_pairs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `migrate_to_new_structure`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `make_georaster_metadata`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `map_single_georaster`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `map_georasters_bank`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `insert_pzone_to_gdb`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `draw_polygon_manually`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `plot_pairs_network`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC103: Method `Session.plot_pairs_network`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**style: ]. Arguments in the docstring but not in the function signature: [style: ].
+    DOC003: Function/method `plot_pairs_chord`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC103: Method `Session.plot_pairs_chord`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**style: ]. Arguments in the docstring but not in the function signature: [style: ].
+    DOC003: Function/method `save_pairs_figure`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC103: Method `Session.save_pairs_figure`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**view_kwargs: ]. Arguments in the docstring but not in the function signature: [view_kwargs: ].
+    DOC103: Method `Session.explore_pairs_strategy`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**defaults: ]. Arguments in the docstring but not in the function signature: [defaults: ].
+    DOC501: Method `Session.explore_pairs_strategy` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Method `Session.explore_pairs_strategy` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['TypeError', 'ValueError'].
+    DOC101: Function `_max_useful_step`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `_max_useful_step`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [itype: str | None].
+    DOC201: Function `_max_useful_step` does not have a return section in docstring
+    DOC101: Function `_read_dt`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `_read_dt`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `_read_dt`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [label: str, widget: ].
+    DOC003: Function/method `sieve_single_mosaic`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `sieve_bulk`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session.sieve_bulk`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session.sieve_bulk`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [print_summary: bool].
+    DOC103: Method `Session.save_correlation_figure`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**view_kwargs: ]. Arguments in the docstring but not in the function signature: [view_kwargs: ].
+    DOC101: Method `Session._corrparams_frame`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session._corrparams_frame`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**assumptions: , image_type: str | None]. Arguments in the docstring but not in the function signature: [assumptions: ].
+    DOC103: Method `Session.explore_correlation_params`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**defaults: ]. Arguments in the docstring but not in the function signature: [defaults: ].
+    DOC101: Function `_build_frame`: Docstring contains fewer arguments than in function signature.
+    DOC106: Function `_build_frame`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Function `_build_frame`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `_build_frame`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**assumptions: , max_dt: , min_dt: , sfilter: ].
+    DOC101: Function `_read_dt`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `_read_dt`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `_read_dt`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [label: str, widget: ].
+    DOC107: Method `Session._corr_params_changed`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC003: Function/method `prepare_pairs_correlation`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session.prepare_pairs_correlation`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session.prepare_pairs_correlation`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [besteffort: bool, conda_env: str, cores: int, corr_algorithm: str, corr_kernel: tuple[int, int], corr_memory_limit_mb: int, corr_search: tuple[int, int, int, int] | None, corr_seed_mode: int, corr_tile_size: int, corr_xthreshold: int, correval: bool, cost_mode: int, individual_normalization: bool | None, metric: str, nodata_value: float | None, nodes: int, overwrite_scripts: bool, pre_normalization: bool | None, prefilter_mode: int, print_summary: bool, processes: int, save_disparity_difference: bool, subpixel_kernel: tuple[int, int], subpixel_mode: int, threads_multiprocess: int, threads_singleprocess: int, walltime: str]. Arguments in the docstring but not in the function signature: [nodata_value / individual_normalization / pre_normalization: , nodes / cores / walltime / besteffort / conda_env: , processes / threads_* / corr_* / etc: ].
+    DOC003: Function/method `launch_pairs_correlation`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session.launch_pairs_correlation`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session.launch_pairs_correlation`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [besteffort: bool, conda_env: str, cores: int, corr_memory_limit_mb: int, corr_tile_size: int, nodes: int, print_summary: bool, processes: int, threads_multiprocess: int, threads_singleprocess: int, walltime: str]. Arguments in the docstring but not in the function signature: [nodes / cores / walltime / besteffort / conda_env: , processes / threads_* / corr_memory_limit_mb / corr_tile_size: ].
+    DOC003: Function/method `cigri_status`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `sync_pairs_after_cluster`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session.sync_pairs_after_cluster`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session.sync_pairs_after_cluster`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [print_summary: bool].
+    DOC003: Function/method `reset_pairs_outputs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC104: Method `Session.reset_pairs_outputs`: Arguments are the same in the docstring and the function signature, but are in a different order.
+    DOC003: Function/method `extract_pairs_raw_displacements`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session.extract_pairs_raw_displacements`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session.extract_pairs_raw_displacements`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [print_summary: bool].
+    DOC003: Function/method `apply_pairs_corrections`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `Session.apply_pairs_corrections`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `Session.apply_pairs_corrections`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [print_summary: bool, verbose: bool].
+    DOC003: Function/method `write_derived_rasters`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_with_moving_areas`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_search_engine`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/core/thumb.py
+    DOC301: Class `Thumb`: __init__() should not have a docstring; please combine it with the docstring of the class
+    DOC106: Method `Thumb._read_resolution`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Thumb._read_resolution`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC106: Method `Thumb.__add__`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `Thumb.__add__`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `Thumb.__add__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC202: Method `Thumb.show_info` has a return section in docstring, but there are no return statements or annotations
+    DOC202: Method `Thumb.plot` has a return section in docstring, but there are no return statements or annotations
+--------------------
+geomulticorr/corrections/corrections.py
+    DOC111: Method `BaseCorrection._copy_raster`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Method `BaseCorrection._dem_array_on_grid`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `BaseCorrection._load_gdf`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `BaseCorrection._load_gdf`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Method `BaseCorrection._rasterize_moving_areas`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `BaseCorrection._rasterize_moving_areas`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC107: Method `BaseCorrection._resolve_stable_mask`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `BaseCorrection._resolve_stable_mask`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC107: Method `BaseCorrection.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `BaseCorrection.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `BaseCorrection.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+    DOC111: Method `BaseCorrection.apply`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC107: Method `BaseCorrection.fit_and_apply`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `BaseCorrection.fit_and_apply`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `BaseCorrection.fit_and_apply`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+    DOC111: Method `BaseCorrection.__add__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Method `CorrectionPipeline.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC107: Method `CorrectionPipeline.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `CorrectionPipeline.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `CorrectionPipeline.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+    DOC111: Method `CorrectionPipeline.apply`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC107: Method `CorrectionPipeline.fit_and_apply`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `CorrectionPipeline.fit_and_apply`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `CorrectionPipeline.fit_and_apply`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+    DOC111: Method `MedianCentering.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC501: Method `MedianCentering.__init__` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Method `MedianCentering.__init__` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC101: Method `MedianCentering.fit`: Docstring contains fewer arguments than in function signature.
+    DOC107: Method `MedianCentering.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `MedianCentering.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `MedianCentering.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ].
+    DOC111: Method `RampCorrection.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC101: Method `RampCorrection.fit`: Docstring contains fewer arguments than in function signature.
+    DOC107: Method `RampCorrection.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `RampCorrection.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `RampCorrection.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ].
+    DOC111: Method `TopoCorrection.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC501: Method `TopoCorrection.__init__` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Method `TopoCorrection.__init__` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC107: Method `TopoCorrection.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `TopoCorrection.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `TopoCorrection.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+    DOC111: Method `TopoRampCorrection.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC501: Method `TopoRampCorrection.__init__` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Method `TopoRampCorrection.__init__` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC107: Method `TopoRampCorrection.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `TopoRampCorrection.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `TopoRampCorrection.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+    DOC107: Method `DirectionalBiasCorrection.__init__`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `DirectionalBiasCorrection.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC101: Method `DirectionalBiasCorrection.fit`: Docstring contains fewer arguments than in function signature.
+    DOC107: Method `DirectionalBiasCorrection.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `DirectionalBiasCorrection.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `DirectionalBiasCorrection.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ].
+    DOC111: Method `SlopeRampCorrection.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC501: Method `SlopeRampCorrection.__init__` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Method `SlopeRampCorrection.__init__` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC107: Method `SlopeRampCorrection.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `SlopeRampCorrection.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `SlopeRampCorrection.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+    DOC111: Method `_FourierDestriping.__init__`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC501: Method `_FourierDestriping.__init__` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Method `_FourierDestriping.__init__` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC101: Method `_FourierDestriping.fit`: Docstring contains fewer arguments than in function signature.
+    DOC107: Method `_FourierDestriping.fit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `_FourierDestriping.fit`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `_FourierDestriping.fit`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ].
+    DOC111: Function `make_corrections`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Function `make_corrections`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+--------------------
+geomulticorr/corrections/fit.py
+    DOC111: Function `compute_shift`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC107: Function `compute_slope`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Function `compute_slope`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `fit_ramp_linear`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `fit_linear_with_predictor`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `fit_quadratic_with_predictor`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `rotate_coords`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `fit_directional_profile`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `estimate_directional_angle`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `fit_fourier_stripe_profile`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+--------------------
+geomulticorr/corrections/masks.py
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC111: Method `FilterPipeline.compute_split`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC103: Method `FilterPipeline.compute_split`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: ]. Arguments in the docstring but not in the function signature: [kwargs: ].
+    DOC111: Function `mask_raster`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC101: Function `as_pipeline`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `as_pipeline`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [m: BaseMask | FilterPipeline | None].
+    DOC201: Function `as_pipeline` does not have a return section in docstring
+    DOC001: Function/method `__init__`: Potential formatting errors in docstring. Error message: Unsupported numpy docstring section: "Required kwargs in ``generate_mask()`` / ``apply()``" (Note: DOC001 could trigger other unrelated violations under this function/method too. Please fix the docstring formatting first.)
+    DOC001: Function/method `__init__`: Potential formatting errors in docstring. Error message: Unsupported numpy docstring section: "Required kwargs in ``generate_mask()`` / ``apply()``" (Note: DOC001 could trigger other unrelated violations under this function/method too. Please fix the docstring formatting first.)
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC001: Function/method `__init__`: Potential formatting errors in docstring. Error message: Unsupported numpy docstring section: "Required kwargs in ``generate_mask()`` / ``apply()``" (Note: DOC001 could trigger other unrelated violations under this function/method too. Please fix the docstring formatting first.)
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/correlation/_correlation_plan.py
+    DOC201: Function `effective_plan_path` does not have a return section in docstring
+--------------------
+geomulticorr/correlation/corr_params.py
+    DOC501: Function `displacement_px` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `displacement_px` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC501: Function `noise_floor_m` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `noise_floor_m` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC501: Function `kernel_from_footprint` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `kernel_from_footprint` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC501: Function `n_parameter_sets` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `n_parameter_sets` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC501: Function `coherence` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `coherence` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC501: Function `optimal_baseline_days` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `optimal_baseline_days` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC501: Function `geometric_dt_bins` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `geometric_dt_bins` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+--------------------
+geomulticorr/correlation/correlation.py
+    DOC301: Class `ASP`: __init__() should not have a docstring; please combine it with the docstring of the class
+    DOC107: Method `ASP.run_for_pair`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Method `ASP.run_for_pair`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**corr_params_kwargs: ]. Arguments in the docstring but not in the function signature: [corr_params_kwargs: ].
+    DOC107: Method `ASP.write_bash_script`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Method `ASP.clean_pair_directory`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+--------------------
+geomulticorr/correlation/supported_sensors.py
+    DOC003: Function/method `_extract_time_components`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_parse_time_tag_from_xml`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_parse_date_from_xml`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `sensor_normalize`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `extract_acquisition_date`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/data_sources/_layout.py
+    DOC003: Function/method `landsat_dirs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `sentinel2_dirs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `safe_filename`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `filename_from_content_disposition`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/data_sources/dinamis_spot_image_search_download.py
+    DOC003: Function/method `_name_fields`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `_name_fields`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `_name_fields`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [asset_key: str, item: dict].
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `DinamisClient.__init__`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `DinamisClient.__init__`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [access_key: Optional[str], secret_key: Optional[str]]. Arguments in the docstring but not in the function signature: [access_key, secret_key: str, optional].
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `search_metadata`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `DinamisImageFinder.search_metadata`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `DinamisImageFinder.search_metadata`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [date_end: Optional[str], date_start: Optional[str]]. Arguments in the docstring but not in the function signature: [date_start, date_end: str, optional].
+    DOC003: Function/method `download_images`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `download_cog_clip`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `preview_filenames`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `DinamisImageFinder.preview_filenames`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `DinamisImageFinder.preview_filenames`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [assets: Sequence[str], images_gdf: gpd.GeoDataFrame, max_images: Optional[int]].
+--------------------
+geomulticorr/data_sources/gee_image_search_download.py
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `connect`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `specs`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `search_metadata`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `bulk_download`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_coerce_to_ee_geometry`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/data_sources/global_dem_download.py
+    DOC301: Class `DEMClient`: __init__() should not have a docstring; please combine it with the docstring of the class
+    DOC003: Function/method `download_tile`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC301: Class `DEMFinder`: __init__() should not have a docstring; please combine it with the docstring of the class
+    DOC003: Function/method `search_metadata`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `download_dem`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/data_sources/mpc_image_search_download.py
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `search_metadata`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `bulk_download`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/data_sources/planet_image_search_download.py
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `get_quota`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `info`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `search_metadata`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `PlanetImageFinder.search_metadata`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `PlanetImageFinder.search_metadata`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [overwrite_thumbnails: bool, show_progress: bool, thumbnail_width: int]. Arguments in the docstring but not in the function signature: [thumbnail_width, overwrite_thumbnails, show_progress: ].
+    DOC003: Function/method `download_thumbnails`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `PlanetImageFinder.download_thumbnails`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `PlanetImageFinder.download_thumbnails`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [show_progress: bool].
+    DOC003: Function/method `build_order_request`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `submit_order`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `wait_and_download_order`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `PlanetImageFinder.wait_and_download_order`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `PlanetImageFinder.wait_and_download_order`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [order_id: str, output_dir: Union[str, Path], overwrite: bool, poll_interval_s: float, timeout_s: float].
+    DOC101: Method `PlanetImageFinder.georeference_thumbnails`: Docstring contains fewer arguments than in function signature.
+    DOC107: Method `PlanetImageFinder.georeference_thumbnails`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Method `PlanetImageFinder.georeference_thumbnails`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**kwargs: , crop_to: , images_gdf: Optional[Union[gpd.GeoDataFrame, str, Path]], thumbs: Optional[Union[str, Path, Sequence[Union[str, Path]]]]].
+    DOC201: Method `PlanetImageFinder.georeference_thumbnails` does not have a return section in docstring
+    DOC003: Function/method `plot_thumbnail_grid`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `plot_thumbnail_grid`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `plot_thumbnail_grid`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [figsize_per_cell: float].
+    DOC003: Function/method `thumbnail_transform`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `thumbnail_transform`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `thumbnail_transform`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [height: int, width: int]. Arguments in the docstring but not in the function signature: [width, height: int].
+    DOC003: Function/method `georeference_thumbnail`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `georeference_thumbnails`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `georeference_thumbnails`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `georeference_thumbnails`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [crop_to: , dst_crs: , min_iou: float, resampling: str, resolution: Optional[float]]. Arguments in the docstring but not in the function signature: [dst_crs, crop_to, resolution, resampling, min_iou: ].
+--------------------
+geomulticorr/data_sources/usgs_m2m_image_search_download.py
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `login`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `permissions`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `search_scenes`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `download_options`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `download_request`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `download_retrieve`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `M2MClient.download_retrieve`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `M2MClient.download_retrieve`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [label: str].
+    DOC003: Function/method `download_search`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `_post`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `M2MClient._post`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `M2MClient._post`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [authenticated: bool, payload: Dict[str, Any], url: str].
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `search_metadata`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `download_images`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `resume_label`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `M2MImageFinder.resume_label`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `M2MImageFinder.resume_label`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [keep_original_names: bool, max_poll_attempts: int, organize_by: Optional[str], poll_interval_s: float, show_progress: bool]. Arguments in the docstring but not in the function signature: [keep_original_names, organize_by, show_progress: , poll_interval_s, max_poll_attempts: ].
+    DOC003: Function/method `_download_file`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/examples.py
+    DOC101: Function `get_path`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `get_path`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [name: str].
+    DOC201: Function `get_path` does not have a return section in docstring
+    DOC502: Function `get_path` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC101: Function `get_project`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `get_project`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [dest: str | Path, name: str, overwrite: bool].
+    DOC101: Function `download`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `download`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [name: str].
+    DOC201: Function `download` does not have a return section in docstring
+    DOC503: Function `download` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: ['ValueError', 'urllib.error.URLError']. Raised exceptions in the body: ['ValueError'].
+--------------------
+geomulticorr/inversion/_run_parameters.py
+    DOC106: Function `describe_filter_pipeline`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Function `describe_filter_pipeline`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC101: Function `build_run_parameters`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `build_run_parameters`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `build_run_parameters`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [combine: str | None, filter_pipeline: , inversion_dir: pathlib.Path | str, inversion_name: str, launch: dict | None, n_images: int, nmad_filter: dict | None, pair_keys: list[str], pzone: str, raster_shape: tuple[int, int] | None, weight_mode: str, weight_source: str, weight_summary: dict].
+--------------------
+geomulticorr/inversion/_stack.py
+    DOC107: Function `load_cumulative_stack`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC501: Function `write_cumulative_stack` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `write_cumulative_stack` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+--------------------
+geomulticorr/inversion/fusion.py
+    DOC101: Function `fuse_series`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `fuse_series`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [components: Sequence[str], reference: xr.Dataset, reference_label: str, secondary_corrected: xr.Dataset, secondary_label: str].
+    DOC107: Function `pair_closure_against_series`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC501: Function `pair_closure_against_series` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `pair_closure_against_series` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC101: Function `fuse_inversions`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `fuse_inversions`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `fuse_inversions`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [chunks: , components: Sequence[str], magnitude: bool, min_epochs: int, model: Literal['offset+rate', 'offset'], overlap: tuple | None, overwrite: bool, reference_label: str, secondary_label: str].
+--------------------
+geomulticorr/inversion/pytio/inversion.py
+    DOC003: Function/method `invert_stack`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/inversion/tio_inversion.py
+    DOC003: Function/method `_year_dec`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `_year_dec`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `_year_dec`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [d: datetime].
+    DOC106: Function `connected_date_components`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Function `connected_date_components`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Function `normalise_invert`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `normalise_dt`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC201: Function `sensor_weight_factor` does not have a return section in docstring
+    DOC111: Function `combine_weights`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `combine_weights_spatial`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `_find_tio_executable`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `_build_input_tio_text`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `_build_launch_script`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC003: Function/method `tiff2bin`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `tiff2bin`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `tiff2bin`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [image_path: str | Path, outbin_path: str | Path].
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC106: Method `TIOInversion._pair_bin_stem`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `TIOInversion._pair_bin_stem`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `TIOInversion._pair_bin_stem`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `TIOInversion._load_and_filter`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `TIOInversion._load_and_filter`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `TIOInversion._load_and_filter`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `TIOInversion._save_corrected`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `TIOInversion._save_corrected`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `TIOInversion._save_corrected`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Method `TIOInversion._make_executable`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC003: Function/method `export_pair_to_binary`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `TIOInversion.export_pair_to_binary`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion.export_pair_to_binary`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [overwrite: bool, pair: ].
+    DOC106: Method `TIOInversion._create_symlinks`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `TIOInversion._create_symlinks`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `TIOInversion._create_symlinks`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Method `TIOInversion._tot_tif_name`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC106: Method `TIOInversion.to_xarray`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Method `TIOInversion.to_xarray`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Method `TIOInversion._tot_to_geotiff`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Method `TIOInversion._compute_magnitude`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC003: Function/method `write_file_info_rsc`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC111: Method `TIOInversion.write_liste_couple`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC101: Method `TIOInversion._resolve_weight_label`: Docstring contains fewer arguments than in function signature.
+    DOC107: Method `TIOInversion._resolve_weight_label`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Method `TIOInversion._resolve_weight_label`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [combine: str | None, weight_mode: str | None, weights: ].
+    DOC103: Method `TIOInversion.plot_weights`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**params: ]. Arguments in the docstring but not in the function signature: [params: ].
+    DOC101: Method `TIOInversion._stash_weight_params`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion._stash_weight_params`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**params: , weight_mode: str].
+    DOC107: Method `TIOInversion.save_weights_figure`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Method `TIOInversion.save_weights_figure`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**view_kwargs: ]. Arguments in the docstring but not in the function signature: [view_kwargs: ].
+    DOC103: Method `TIOInversion.explore_weights`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**defaults: ]. Arguments in the docstring but not in the function signature: [defaults: ].
+    DOC111: Method `TIOInversion.write_input_tio`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC003: Function/method `write_launch_script`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `TIOInversion.write_launch_script`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion.write_launch_script`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [cluster: str | None, cores: int, nodes: int, walltime: str].
+    DOC003: Function/method `filter_pairs_by_nmad`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `TIOInversion.filter_pairs_by_nmad`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion.filter_pairs_by_nmad`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [correction_name: str | None, threshold: float].
+    DOC101: Method `TIOInversion.write_run_parameters`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion.write_run_parameters`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [combine: str | None, weight_mode: str, weight_params: dict, weight_source: str, weights: dict[str, list[float]]].
+    DOC003: Function/method `prepare_inversion`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `TIOInversion.prepare_inversion`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion.prepare_inversion`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [alpha: float, beta: float, cc_gamma: float, cluster: str | None, combine: str, cores: int, dt_range: tuple[float, float] | None, gamma: float, invert: bool, min_weight: float, nodes: int, overwrite: bool, print_summary: bool, sensor_weights: dict[str, float] | None, sharpness: float, slope: float, solver: TIOConfig | None, sync_geodb: bool, verbose: bool, w_min: float, walltime: str, weight_mode: str | None, weights: list[float] | dict | None].
+    DOC003: Function/method `launch`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `TIOInversion.launch`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion.launch`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [chunks: dict | None, direction: str, mode: str | None, write_residuals: bool].
+    DOC101: Method `TIOInversion._launch_python`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion._launch_python`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [chunks: dict | None, targets: tuple[str, ...], write_residuals: bool].
+    DOC003: Function/method `post_process`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Method `TIOInversion.post_process`: Docstring contains fewer arguments than in function signature.
+    DOC103: Method `TIOInversion.post_process`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [direction: str, overwrite: bool].
+--------------------
+geomulticorr/report/render.py
+    DOC101: Function `render_report`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `render_report`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `render_report`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [run_dir: pathlib.Path | str].
+--------------------
+geomulticorr/scheduler/oar.py
+    DOC003: Function/method `oarsub_submit`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `run_local`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/scheduler/profiles.py
+    DOC003: Function/method `oar_header`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `oar_header`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `oar_header`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [cores: int, nodes: int]. Arguments in the docstring but not in the function signature: [nodes, cores: ].
+    DOC003: Function/method `cluster_base_env`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC101: Function `cluster_base_env`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `cluster_base_env`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [cluster: str].
+--------------------
+geomulticorr/similarity/raster.py
+    DOC101: Function `report_params`: Docstring contains fewer arguments than in function signature.
+    DOC106: Function `report_params`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC103: Function `report_params`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**report_kwargs: ].
+    DOC201: Function `report_params` does not have a return section in docstring
+    DOC501: Function `report_params` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `report_params` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['TypeError'].
+    DOC107: Function `compare_rasters`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `compare_rasters`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**report_kwargs: ]. Arguments in the docstring but not in the function signature: [report_kwargs: ].
+    DOC501: Function `compare_rasters` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `compare_rasters` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC001: Function/method `compare_after_correlation`: Potential formatting errors in docstring. Error message: Expected one or two arguments for a param keyword. (Note: DOC001 could trigger other unrelated violations under this function/method too. Please fix the docstring formatting first.)
+--------------------
+geomulticorr/similarity/selection.py
+    DOC101: Function `select_couples`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `select_couples`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [anchor: str, cross_sensor_only: bool, family: Callable[[str], str], max_dt_days: float | None, metric: str, min_dt_days: float | None, per_image: int | None, sim: pd.DataFrame, threshold: float | None].
+    DOC501: Function `select_couples` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `select_couples` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['KeyError', 'ValueError'].
+--------------------
+geomulticorr/similarity/trace.py
+    DOC101: Function `merge_run`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `merge_run`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [doc: dict, new: pd.DataFrame, params: Mapping, params_hash: str, score_columns: Mapping[str, bool]].
+--------------------
+geomulticorr/stats/inversion_extractor.py
+    DOC003: Function/method `__init__`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `compute_stats`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+    DOC003: Function/method `extract`: Docstring style mismatch. (Please read more at https://jsh9.github.io/pydoclint/style_mismatch.html ). You specified "sphinx" style, but the docstring is likely not written in this style.
+--------------------
+geomulticorr/stats/stats.py
+    DOC111: Function `nmad`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `fraction_above`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `count_above`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `compute_raster_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `_compute_array_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `build_pair_metadata`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `compute_pair_raw_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `init_pair_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `load_pair_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `update_pair_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC101: Function `update_stats_file`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `update_stats_file`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `update_stats_file`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [path: str | Path, section: str, stats_data: ].
+    DOC502: Function `update_stats_file` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC111: Function `save_corrected_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `save_final_corrected_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC101: Function `save_stable_stats`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `save_stable_stats`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [pair: Pair, percentiles: list[int] | None, stable: tuple[np.ndarray, np.ndarray], xDisp: gu.Raster, yDisp: gu.Raster].
+    DOC111: Function `save_pair_weight`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `save_raw_corr_stats`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC111: Function `last_correction_block`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+    DOC107: Function `resolve_stat_columns`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC111: Function `resolve_stat_columns`: The option `--arg-type-hints-in-docstring` is `False` but there are type hints in the docstring arg list
+--------------------
+geomulticorr/utils/_corrections_frame.py
+    DOC101: Function `corrections_gain_summary`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `corrections_gain_summary`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [frame: pd.DataFrame].
+--------------------
+geomulticorr/utils/_corrparams_export.py
+    DOC103: Function `corrparams_figure_stem`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**params: Any]. Arguments in the docstring but not in the function signature: [params: ].
+--------------------
+geomulticorr/utils/_corrparams_frame.py
+    DOC101: Function `relevant_corr_keys`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `relevant_corr_keys`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [explicit_search: bool, uniform_kernel: bool, uniform_search: bool].
+    DOC101: Function `corrparams_frame_from_pairs`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `corrparams_frame_from_pairs`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [explicit_search: bool, explicit_search_above_days: float].
+    DOC501: Function `corrparams_frame_from_pairs` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `corrparams_frame_from_pairs` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+--------------------
+geomulticorr/utils/_derived.py
+    DOC106: Function `check_products`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Function `check_products`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `compute_derived`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC501: Function `compute_derived` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `compute_derived` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+--------------------
+geomulticorr/utils/_grid.py
+    DOC106: Function `grid_key`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Function `grid_key`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC106: Function `grids_match`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Function `grids_match`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC106: Function `describe_grid`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Function `describe_grid`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `regrid_to_ref`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `write_binary_raster`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+--------------------
+geomulticorr/utils/_pairs_export.py
+    DOC101: Function `pairs_figure_stem`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `pairs_figure_stem`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [image_type: str | None, max_dt_days: int | None, max_step: int | None, min_dt_days: int | None, pz_name: str, sensor_filter: str | None, strategy: str, view: str].
+--------------------
+geomulticorr/utils/_pairs_frame.py
+    DOC501: Function `pairs_frame_from_indices` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `pairs_frame_from_indices` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC501: Function `pairs_frame_from_overview` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `pairs_frame_from_overview` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+--------------------
+geomulticorr/utils/_pairs_geometry.py
+    DOC501: Function `bezier_sample` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `bezier_sample` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC107: Function `chord_control_points`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC501: Function `chord_control_points` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `chord_control_points` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC101: Function `chord_polylines`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `chord_polylines`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `chord_polylines`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [curvature: float, link_radius: float, n_points: int, theta_i: , theta_j: ].
+    DOC501: Function `polyline_point_and_tangent` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `polyline_point_and_tangent` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+    DOC101: Function `arc_heights`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `arc_heights`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `arc_heights`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [mirror: bool].
+    DOC101: Function `arc_ylim`: Docstring contains fewer arguments than in function signature.
+    DOC107: Function `arc_ylim`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `arc_ylim`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [heights: ].
+    DOC101: Function `timeline_arc_control_points`: Docstring contains fewer arguments than in function signature.
+    DOC106: Function `timeline_arc_control_points`: The option `--arg-type-hints-in-signature` is `True` but there are no argument type hints in the signature
+    DOC107: Function `timeline_arc_control_points`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC103: Function `timeline_arc_control_points`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [height: , x1: , x2: ].
+    DOC101: Function `color_ring_mesh`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `color_ring_mesh`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [n_segments: int, outer_radius: float, ring_width: float].
+    DOC101: Function `ring_centerline`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `ring_centerline`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [n_points: int, outer_radius: float, ring_width: float].
+    DOC101: Function `year_tick_segments`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `year_tick_segments`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [outer_radius: float, ring_width: float, scale: CircularTimeScale, tick_length: float].
+    DOC101: Function `year_label_placement`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `year_label_placement`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [label_radius: float, scale: CircularTimeScale].
+--------------------
+geomulticorr/utils/_pairs_plotly.py
+    DOC201: Function `figure_baseline` does not have a return section in docstring
+    DOC101: Function `figure_chord`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `figure_chord`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [arrow_color: str, height: int, label_radius: float, link_color: str, link_width: float, outer_radius: float, ring_width: float, show_year_labels: bool, show_year_ticks: bool, title: str, xylim: float].
+    DOC201: Function `figure_chord` does not have a return section in docstring
+    DOC101: Function `figure_network`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `figure_network`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [height: int, n_bezier_points: int | None, title: str].
+    DOC201: Function `figure_network` does not have a return section in docstring
+    DOC101: Function `figure_dt_hist`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `figure_dt_hist`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [height: int, title: str].
+    DOC201: Function `figure_dt_hist` does not have a return section in docstring
+--------------------
+geomulticorr/utils/_terrain.py
+    DOC101: Function `slope_degrees`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `slope_degrees`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [dem: np.ndarray, res_x: float, res_y: float].
+    DOC201: Function `slope_degrees` does not have a return section in docstring
+    DOC501: Function `slope_degrees` has raise statements, but the docstring does not have a "Raises" section
+    DOC503: Function `slope_degrees` exceptions in the "Raises" section in the docstring do not match those in the function body. Raised exceptions in the docstring: []. Raised exceptions in the body: ['ValueError'].
+--------------------
+geomulticorr/utils/_weights_export.py
+    DOC103: Function `weights_figure_stem`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [**params: ]. Arguments in the docstring but not in the function signature: [params: ].
+--------------------
+geomulticorr/utils/_weights_frame.py
+    DOC502: Function `weights_frame` has a "Raises" section in the docstring, but there are not "raise" statements in the body
+    DOC101: Function `weights_stats`: Docstring contains fewer arguments than in function signature.
+    DOC103: Function `weights_stats`: Docstring arguments are different from function arguments. (Or could be other formatting issues: https://jsh9.github.io/pydoclint/violation_codes.html#notes-on-doc103 ). Arguments in the function signature but not in the docstring: [combine: str, frame: pd.DataFrame, weight_mode: str].
+--------------------
+geomulticorr/utils/gmc_functions.py
+    DOC107: Function `shared_disp_limit`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `_draw_disp_density_on_ax`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `_draw_disp_panels_on_ax`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_show_final_results`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_correction_gain`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `_draw_pairs_network_on_ax`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_pairs_network`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_pairs_chord`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `_draw_pairs_baseline_on_ax`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_pairs_baseline`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `_draw_pairs_dt_hist_on_ax`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_pairs_dt_hist`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_inversion_weights`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_cumulative_time_series`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_correlation_design_map`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_correlation_kernel_search`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_correlation_snr`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_correlation_cost`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+    DOC107: Function `plot_similarity_validation`: The option `--arg-type-hints-in-signature` is `True` but not all args in the signature have type hints
+--------------------
