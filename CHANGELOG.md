@@ -34,6 +34,18 @@
 - `similarity.validation.before_after_frame()`: the per-pair table behind these figures. The matched
   table also has the NMAD of each component (`nmad_corr_ew_m`, `nmad_corr_ns_m`).
 - `similarity.raster.read_couple()`: two images on one grid with their stable-ground mask, as `compare_rasters` measures them.
+- **Packaging for PyPI.** `pyproject.toml` now declares the runtime `dependencies` (numpy, scipy,
+  pandas, geopandas, shapely, pyproj, rasterio, pyogrio, xarray, rioxarray, affine, dask,
+  rasterstats, scikit-image, scikit-learn, matplotlib, plotly, ipywidgets, ipyleaflet, rich,
+  requests, geoutils 0.2.5). Before, `pip install` gave a package that failed on import.
+  - New extra `download` (pystac, pystac-client, planetary-computer, earthengine-api, geemap,
+    teledetection) for `data_sources/`. The `report` extra also lists `pyyaml` and `jinja2`, which
+    `report/` imports.
+  - `[project.urls]`: homepage, documentation, changelog.
+  - The sdist holds only `geomulticorr/`, `tests/` and README, LICENSE, CHANGELOG, CITATION
+    (`only-include`): 5.8 MB instead of 153 MB, which was over PyPI's 100 MB limit (it picked up
+    untracked notebooks and `docs/`).
+  - The distribution name is lowercase, `geomulticorr`.
 
 ### Changed
 - The docstrings of `utils/gmc_functions.py`, `utils/_durations.py` and `utils/_grid.py` follow
@@ -45,6 +57,17 @@
 - The colour limits of the raw figure are rounded up to 1 m instead of 10 m, so small
   displacements are easier to see. Raw figures written before have another scale: run the
   extraction with `overwrite=True` to compare them with the final ones.
+- **GDAL (`osgeo`) is optional when installed with pip**, which cannot install its Python bindings.
+  pixi, conda (`gmc_env.yml`) and conda-forge still install it. Without it, `import geomulticorr`
+  works; `Thumb.get_ds()` raises an `ImportError` that says how to install GDAL, and the GDAL metadata
+  lookup of `supported_sensors` returns `{}`, so the sensor date comes from the file name and the
+  sidecar files. rasterio and pyogrio wheels bring their own GDAL library, so reading and writing
+  are not affected.
+- `pyogrio` is pinned `>=0.12,<0.13` for pip too, as in `pixi.toml` and `gmc_env.yml` (GDAL 3.13 with
+  pyogrio 0.13 fails writing GeoPackage fields). pip used to pick 0.13.
+- The licence is a PEP 639 expression, `license = "AGPL-3.0-or-later"` with
+  `license-files = ["LICENSE.md"]`; the licence classifier is removed (hatchling refuses both) and
+  the build needs `hatchling>=1.27`.
 
 ### Fixed
 - Correcting a pair again with other steps no longer keeps the steps of the previous run in its
@@ -56,6 +79,10 @@
   components, or before and after, now use bars of the same width, and the highest bars are no
   longer cut.
 - Colour limits of the displacement figures no longer count nodata pixels as zeros.
+- **Licence metadata agrees everywhere: AGPL-3.0-or-later.** `.zenodo.json` said `agpl-3.0-only`,
+  while `LICENSE.md`, the file headers ("or any later version"), `CITATION.cff` and `pyproject.toml`
+  say "or later"; Zenodo reads `.zenodo.json` first, so the archived versions showed the wrong
+  licence. The leftover CC BY-NC-ND badge (`by-nc-nd.svg`), which contradicts the AGPL, is removed.
 
 ## [0.9.5] — 2026-12-26
 
