@@ -12344,12 +12344,15 @@ packages:
   - geoutils==0.2.5.*
   - ipyleaflet
   - ipywidgets
+  - jinja2
   - matplotlib
   - numpy>=1,<3
   - pandas
   - plotly
+  - pydantic>=2
   - pyogrio>=0.12,<0.13
   - pyproj
+  - pyyaml
   - rasterio
   - rasterstats
   - requests
@@ -12360,18 +12363,13 @@ packages:
   - scipy
   - shapely
   - xarray
-  - jinja2 ; extra == 'cli'
-  - pydantic>=2 ; extra == 'cli'
-  - pyyaml ; extra == 'cli'
   - earthengine-api ; extra == 'download'
   - geemap ; extra == 'download'
   - planetary-computer ; extra == 'download'
   - pystac ; extra == 'download'
   - pystac-client ; extra == 'download'
   - teledetection ; extra == 'download'
-  - jinja2 ; extra == 'report'
   - plutoprint ; extra == 'report'
-  - pyyaml ; extra == 'report'
   requires_python: '>=3.10'
 - pypi: https://files.pythonhosted.org/packages/8c/4c/1d02bebca193eab5c8cafb2505f3095e45700eb9845d71d4327f30408b0f/plutoprint-0.24.0-cp312-cp312-manylinux_2_28_x86_64.whl
   name: plutoprint
