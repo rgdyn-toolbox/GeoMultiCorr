@@ -57,6 +57,7 @@ matches the right pixel ``(row + dy, col + dx)``.
 
 from __future__ import annotations
 
+import pathlib
 from typing import Any, Mapping, NamedTuple
 
 import geopandas as gpd
@@ -187,6 +188,45 @@ def report_params(**report_kwargs) -> dict:
     return {**REPORT_DEFAULTS, **report_kwargs}
 
 
+def read_couple(
+    path_a: str | pathlib.Path,
+    path_b: str | pathlib.Path,
+    *,
+    moving_areas: Any = None,
+    buffer: float = 0.0,
+    grid: str | Grid = "coarser",
+    band: int = 1,
+    cache: dict | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, Grid]:
+    """Two images on one grid with their stable-ground mask: what is measured.
+
+    The inputs of :func:`compare_rasters`, which describes the parameters.
+
+    :param path_a: Reference (left) image.
+    :param path_b: Secondary (right) image.
+    :param moving_areas: Polygons to exclude (see :func:`stable_mask`).
+    :param buffer: Margin around the polygons, in grid CRS units.
+    :param grid: ``"coarser"`` or an explicit :class:`Grid`.
+    :param band: Band to read from both files.
+    :param cache: Optional dict of the images already warped, updated in place.
+    :returns: ``(a, b, keep, grid)``.
+    :raises ValueError: *grid* is another string than ``"coarser"``.
+    """
+    if isinstance(grid, str):
+        if grid != "coarser":
+            raise ValueError(f"grid must be 'coarser' or a Grid, got {grid!r}")
+        grid = coarser_grid(path_a, path_b)
+    cache = {} if cache is None else cache
+
+    def _get(path):
+        k = (str(path), band, grid.key())
+        if k not in cache:
+            cache[k] = warp_to_grid(path, grid, band)
+        return cache[k]
+
+    return _get(path_a), _get(path_b), stable_mask(moving_areas, grid, buffer), grid
+
+
 def compare_rasters(
     path_a,
     path_b,
@@ -214,20 +254,15 @@ def compare_rasters(
     :returns: A dict in :data:`REPORT_KEYS` order.
     """
     params = report_params(**report_kwargs)
-    if isinstance(grid, str):
-        if grid != "coarser":
-            raise ValueError(f"grid must be 'coarser' or a Grid, got {grid!r}")
-        grid = coarser_grid(path_a, path_b)
-    cache = {} if cache is None else cache
-
-    def _get(path):
-        k = (str(path), band, grid.key())
-        if k not in cache:
-            cache[k] = warp_to_grid(path, grid, band)
-        return cache[k]
-
-    a, b = _get(path_a), _get(path_b)
-    keep = stable_mask(moving_areas, grid, buffer)
+    a, b, keep, grid = read_couple(
+        path_a,
+        path_b,
+        moving_areas=moving_areas,
+        buffer=buffer,
+        grid=grid,
+        band=band,
+        cache=cache,
+    )
     return {
         "res": grid.res,
         **similarity_report(a, b, mask=keep, res=grid.res, **params),

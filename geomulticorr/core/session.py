@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import functools
 import time
 import pathlib
 import warnings
@@ -2015,6 +2016,7 @@ class Session:
         overwrite: bool = False,
         progress: bool = True,
         plots: bool = True,
+        pair_plots: int = 0,
         formats: Sequence[str] = ("png",),
         **report_kwargs,
     ) -> pd.DataFrame:
@@ -2072,6 +2074,9 @@ class Session:
             overwrite: Recompute couples even when a matching row is stored.
             progress: Show a progress bar.
             plots: Write the overview figures.
+            pair_plots: Also write the control figure of the *n* couples with the
+                best ``score`` and of the *n* with the worst, among the requested
+                ones (see :meth:`plot_similarity_pair`). Independent of *plots*.
             formats: Figure formats (``"png"``, ``"pdf"``, ``"svg"``, ``"jpg"``).
             **report_kwargs: Metric settings — ``kernel`` (default 21, as
                 :meth:`prepare_pairs_correlation`), ``search``,
@@ -2092,6 +2097,8 @@ class Session:
         from geomulticorr.similarity.selection import sensor_family
 
         t = normalise_image_type(image_type)
+        if pair_plots < 0:
+            raise ValueError(f"pair_plots must be 0 or more, got {pair_plots}")
         params = sim_raster.report_params(**report_kwargs)
 
         thumbs = self._thumbs
@@ -2267,7 +2274,205 @@ class Session:
                 logger.file(f"Thumb similarity written: {path}")
         if plots and not result.empty:
             self._write_similarity_figures(pz_name, t, result, formats)
+        if pair_plots:
+            self._write_similarity_pair_figures(
+                pz_name,
+                t,
+                result,
+                pair_plots,
+                formats,
+                grid=target,
+                moving_areas=moving_areas,
+                buffer=moving_buffer,
+                cache=cache,
+            )
         return result
+
+    def _similarity_pair_figure(
+        self,
+        pz_name: str,
+        image_type: str,
+        row: Mapping[str, Any],
+        *,
+        grid: Any,
+        moving_areas: Any,
+        buffer: float,
+        cache: dict | None = None,
+        note: str = "",
+    ) -> tuple:
+        """Draw one couple of a similarity run on the pixels it was measured on.
+
+        Warns when the pixel count is no longer the stored one.
+
+        :param pz_name: Processing zone.
+        :param image_type: Thumb type.
+        :param row: The couple's row in the run.
+        :param grid: As given to ``compare_rasters`` for this run, like the next three.
+        :param moving_areas: Polygons to exclude, or None.
+        :param buffer: Margin around the polygons, in metres.
+        :param cache: Images already read, or None.
+        :param note: Start of the second title line.
+        :returns: ``(fig, stem)``, *stem* being the name of the file to write.
+        """
+        from geomulticorr.similarity import raster as sim_raster
+        from geomulticorr.similarity.metrics import joint_valid
+        from geomulticorr.utils import gmc_functions as gmc_fn
+
+        keys = (row["left_key"], row["right_key"])
+        folder = self.thumb_dir(pz_name, image_type)
+        left, right, keep, grid = sim_raster.read_couple(
+            *(folder / f"{k}.tif" for k in keys),
+            moving_areas=moving_areas,
+            buffer=buffer,
+            grid=grid,
+            cache=cache,
+        )
+        n = int(joint_valid(left, right, keep).sum())
+        if n != int(row["n_pixels"]):
+            logger.warning(
+                f"{keys[0]} / {keys[1]}: {n} common pixels now, {row['n_pixels']} "
+                f"when the similarity was measured. The images or the moving areas "
+                f"changed: run compute_thumbs_similarity(overwrite=True)"
+            )
+        short = [k.removeprefix(f"{pz_name}_") for k in keys]
+        words = [note, f"score {row['score']:.2f}", f"{row['dt_days']} days apart"]
+        words.append(f"grid {grid.res:g} m")
+        fig = gmc_fn.plot_similarity_pair(
+            left,
+            right,
+            mask=None if moving_areas is None else keep,
+            report=row,
+            labels=tuple(short),
+            fig_name=f"{pz_name}: {short[0]} / {short[1]}\n"
+            + ", ".join(w for w in words if w),
+        )
+        suffix = "" if image_type == IMAGE_TYPE_OPTICAL else f"_{image_type}"
+        return fig, f"{pz_name}{suffix}_similarity_pair_{'__'.join(short)}"
+
+    def _write_similarity_pair_figures(
+        self,
+        pz_name: str,
+        image_type: str,
+        frame: pd.DataFrame,
+        n: int,
+        formats: Sequence[str],
+        **inputs,
+    ) -> list[pathlib.Path]:
+        """Write the control figure of the *n* best and *n* worst couples of
+        *frame* by ``score``. Never raises; *inputs* go to
+        :meth:`_similarity_pair_figure`. A couple is never written twice.
+        """
+        import matplotlib.pyplot as plt
+
+        ranked = frame.dropna(subset=["score"]).sort_values(
+            "score", ascending=False, kind="stable"
+        )
+        total = len(ranked)
+        wanted = [i for i in range(total) if i < n or i >= total - n]
+        out_dir = self._similarity_figures_dir(pz_name)
+        written: list[pathlib.Path] = []
+        failures: list[tuple[str, str]] = []
+        for i in wanted:
+            row = ranked.iloc[i].to_dict()
+            fig = None
+            try:
+                fig, stem = self._similarity_pair_figure(
+                    pz_name,
+                    image_type,
+                    row,
+                    note=f"rank {i + 1} of {total}",
+                    **inputs,
+                )
+                out_dir.mkdir(parents=True, exist_ok=True)
+                for fmt in formats:
+                    if fmt in ("png", "pdf", "svg", "jpg"):
+                        path = out_dir / f"{stem}.{fmt}"
+                        fig.savefig(path, dpi=120)
+                        written.append(path)
+            except Exception as exc:  # a figure must never cost the computation
+                failures.append((f"{row['left_key']} / {row['right_key']}", str(exc)))
+            finally:
+                if fig is not None:
+                    plt.close(fig)
+        log_failures("Similarity pair figures", failures)
+        if written:
+            logger.file(
+                f"{len(written)} similarity pair figure(s) written to {out_dir}"
+            )
+        return written
+
+    def plot_similarity_pair(
+        self,
+        pz_name: str,
+        left_key: str,
+        right_key: str,
+        image_type: str = IMAGE_TYPE_OPTICAL,
+        params_hash: str | None = None,
+        save: bool = True,
+        dpi: int = 150,
+    ) -> tuple:
+        """Control figure of one measured couple: both images and a density plot.
+
+        Drawn from the similarity trace: the same grid, moving areas and indices
+        as the stored run, so the figure shows the pixels that were measured. See
+        :func:`~geomulticorr.utils.gmc_functions.plot_similarity_pair`.
+
+        :param pz_name: Processing zone.
+        :param left_key: Thumb name without extension (``left_key`` of
+            :meth:`load_thumbs_similarity`).
+        :param right_key: The other thumb. Couples are unordered: the earlier image
+            is always drawn on the left.
+        :param image_type: Thumb type.
+        :param params_hash: Run to read; ``None`` → the most recently updated run.
+        :param save: Write the figure to ``<pz>/figures/similarity/``, as
+            ``<pz>[_<type>]_similarity_pair_<left>__<right>.png``. Running it again
+            refreshes the same file.
+        :param dpi: Resolution of the file.
+        :returns: ``(fig, path)``; *path* is ``None`` with ``save=False``. The figure
+            is left open, for the notebook: close it with ``plt.close(fig)`` in a loop.
+        :raises FileNotFoundError: No trace yet, or a thumb file is missing.
+        :raises KeyError: No such run, or the couple is not in it.
+        """
+        from geomulticorr.similarity import raster as sim_raster
+        from geomulticorr.similarity import trace as sim_trace
+
+        t = normalise_image_type(image_type)
+        frame = self.load_thumbs_similarity(pz_name, t, params_hash)
+        couple = {left_key, right_key}
+        rows = [
+            r
+            for r in frame.to_dict("records")
+            if {r["left_key"], r["right_key"]} == couple
+        ]
+        if not rows:
+            raise KeyError(
+                f"{left_key} / {right_key} is not in this similarity run; measure it "
+                f"with session.compute_thumbs_similarity({pz_name!r}, ...)"
+            )
+        row = rows[0]
+        for key in (row["left_key"], row["right_key"]):
+            path = self.thumb_dir(pz_name, t) / f"{key}.tif"
+            if not path.exists():
+                raise FileNotFoundError(f"thumb not found: {path}")
+        doc = sim_trace.read_trace(self._similarity_trace_path(pz_name, t))
+        params = doc["runs"][row["params_hash"]]["params"]
+        grid = params.get("grid", "coarser")
+        if grid == "reference":
+            grid = sim_raster.Grid.of(self.reference_grid_path(pz_name))
+        moving_areas, buffer = self._similarity_run_moving_areas(
+            pz_name, params, "the couple is drawn"
+        )
+        fig, stem = self._similarity_pair_figure(
+            pz_name, t, row, grid=grid, moving_areas=moving_areas, buffer=buffer
+        )
+        if not save:
+            return fig, None
+        out_dir = self._similarity_figures_dir(pz_name)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        path = out_dir / f"{stem}.png"
+        fig.savefig(path, dpi=dpi)
+        logger.file(f"Similarity pair figure written to {path}")
+        return fig, path
 
     def load_thumbs_similarity(
         self,
@@ -2386,6 +2591,28 @@ class Session:
         frame[cols] = frame[cols].apply(pd.to_numeric, errors="coerce")
         return frame.groupby("couple")[cols].mean()
 
+    def _similarity_run_moving_areas(
+        self, pz_name: str, params: Mapping[str, Any], what: str
+    ) -> tuple[Any, float]:
+        """Moving areas and buffer of a stored similarity run, from its *params*.
+
+        Custom areas are not stored: the pzone's are used, with a warning. *what*
+        completes the warning given when the pzone has none ("… on all terrain").
+        """
+        buffer = float(params.get("moving_buffer") or 0.0)
+        moving = str(params.get("moving", "none"))
+        if moving == "none":
+            return None, buffer
+        if moving.startswith("custom"):
+            logger.warning(
+                f"The similarity run used custom moving areas ({moving}), which "
+                f"cannot be rebuilt; the pzone's moving areas are used instead"
+            )
+        if self.moving_areas_path(pz_name).exists():
+            return self.get_moving_areas(pz_name), buffer
+        logger.warning(f"No moving areas loaded for '{pz_name}': {what} on all terrain")
+        return None, buffer
+
     def _similarity_after_correlation(
         self,
         pz_name: str,
@@ -2432,22 +2659,9 @@ class Session:
         doc = sim_trace.read_trace(self._similarity_trace_path(pz_name, t))
         params = dict(doc["runs"][hashes[0]]["params"])
         report_kw = {k: params[k] for k in sim_raster.REPORT_DEFAULTS if k in params}
-        buffer = float(params.get("moving_buffer") or 0.0)
-        moving = str(params.get("moving", "none"))
-        moving_areas = None
-        if moving != "none":
-            if moving.startswith("custom"):
-                logger.warning(
-                    f"The similarity run used custom moving areas ({moving}), which "
-                    f"cannot be rebuilt; the pzone's moving areas are used instead"
-                )
-            if self.moving_areas_path(pz_name).exists():
-                moving_areas = self.get_moving_areas(pz_name)
-            else:
-                logger.warning(
-                    f"No moving areas loaded for '{pz_name}': the similarity after "
-                    f"correlation is measured on all terrain"
-                )
+        moving_areas, buffer = self._similarity_run_moving_areas(
+            pz_name, params, "the similarity after correlation is measured"
+        )
 
         before_cols = list(sim_raster.REPORT_KEYS) + ["score"]
         before = {
@@ -2610,6 +2824,8 @@ class Session:
         validation: bool = False,
         overwrite: bool = False,
         progress: bool = True,
+        plots: bool = True,
+        formats: Sequence[str] = ("png",),
     ) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Compare similarity with what ASP achieved on the correlated couples.
 
@@ -2629,6 +2845,17 @@ class Session:
         ``raw − corrected`` is what the corrections removed. Stored blocks are
         reused until a source raster or the parameters change.
 
+        With ``plots=True`` the comparison is written to
+        ``<pzone>/figures/similarity/<pz>[_<type>]_similarity_<name>.<fmt>``
+        (running it again refreshes the same files):
+
+        - ``validation``: Spearman ρ of every index against every outcome;
+        - with *validation*, ``before_after``: ρ of every index against itself
+          after correlation and against the outcomes measured on the rasters;
+        - with *validation*, ``before_after_<index>``: one point per pair, for
+          ``trial_peak_median``, ``coh_mean`` and ``trial_valid_frac`` (see
+          :func:`~geomulticorr.utils.gmc_functions.plot_similarity_before_after`).
+
         Args:
             pz_name: Processing zone.
             image_type: Thumb type.
@@ -2638,6 +2865,8 @@ class Session:
             overwrite: With *validation*, recompute pairs whose stored block is
                 current.
             progress: With *validation*, show a progress bar.
+            plots: Write the figures. A failed figure is logged, never raised.
+            formats: Figure formats (``"png"``, ``"pdf"``, ``"svg"``, ``"jpg"``).
 
         Returns:
             ``(matched, table)``: the similarity rows of the correlated couples
@@ -2647,7 +2876,8 @@ class Session:
             :data:`~geomulticorr.similarity.validation.MIN_VALIDATION_COUPLES`
             matched couples). With *validation*, ``matched`` gains
             ``<index>_raw`` / ``<index>_corr``, ``disp_valid_frac_{raw,corr}``,
-            ``ncc_median``, ``ncc_q50``, ``nmad_corr_m``, ``nmad_corr_px`` and
+            ``ncc_median``, ``ncc_q50``, ``nmad_corr_m``, ``nmad_corr_px``,
+            ``nmad_corr_ew_m``, ``nmad_corr_ns_m`` and
             ``asp_pairs`` (forward and backward pairs averaged); ``table`` gains
             those twins as predictors, the raster outcomes, and the columns
             ``before_vs_raw`` / ``before_vs_corr`` (ρ of each index against its
@@ -2663,6 +2893,7 @@ class Session:
         matched = sim_val.match_outcomes(sim, outcomes)
         predictors = sim_val.VALIDATION_PREDICTORS
         outcome_cols = sim_val.VALIDATION_OUTCOMES
+        blocks: list = []
         if validation:
             blocks = self._similarity_after_correlation(
                 pz_name, image_type, sim, overwrite=overwrite, progress=progress
@@ -2690,11 +2921,102 @@ class Session:
             predictors = sim_val.with_asp_twins(predictors)
             outcome_cols = tuple(outcome_cols) + sim_val.RASTER_OUTCOMES
         if len(matched) < sim_val.MIN_VALIDATION_COUPLES:
+            if plots:
+                logger.info(
+                    f"Similarity validation figures skipped for '{pz_name}': "
+                    f"{len(matched)} correlated couple(s), "
+                    f"{sim_val.MIN_VALIDATION_COUPLES} needed"
+                )
             return matched, pd.DataFrame()
         table = sim_val.spearman_table(matched, predictors, outcome_cols)
         if validation:
             table = table.join(sim_val.before_after_table(matched))
+        if plots:
+            self._save_similarity_figures(
+                pz_name,
+                normalise_image_type(image_type),
+                self._similarity_validation_figures(pz_name, matched, table, blocks),
+                formats,
+            )
         return matched, table
+
+    @staticmethod
+    def _similarity_validation_figures(
+        pz_name: str, matched: pd.DataFrame, table: pd.DataFrame, blocks: Sequence
+    ) -> dict[str, Callable]:
+        """``{file name: function drawing it}`` for :meth:`similarity_validation`.
+
+        *blocks* is the output of :meth:`_similarity_after_correlation`; empty
+        without the measure after correlation.
+        """
+        from geomulticorr.similarity import validation as sim_val
+        from geomulticorr.utils import gmc_functions as gmc_fn
+
+        # The twins of the table (<index>_raw, _corr) would triple its height.
+        rows = [p for p in sim_val.VALIDATION_PREDICTORS if p in table.index]
+        achieved = [c for c in sim_val.VALIDATION_OUTCOMES if c in table.columns]
+        n = len(matched)
+        figures: dict[str, Callable] = {
+            "validation": lambda: gmc_fn.plot_similarity_validation(
+                table.loc[rows, achieved], n=n
+            )
+        }
+        if not blocks:
+            return figures
+        after = [c for c in table.columns if c not in achieved]
+        figures["before_after"] = lambda: gmc_fn.plot_similarity_validation(
+            table.loc[rows, after],
+            n=n,
+            fig_name="Similarity before vs after correlation (Spearman ρ)",
+        )
+        frame = sim_val.before_after_frame(blocks, matched)
+        for metric in gmc_fn.SIMILARITY_BEFORE_AFTER_METRICS:
+            figures[f"before_after_{metric}"] = functools.partial(
+                gmc_fn.plot_similarity_before_after,
+                frame,
+                metric,
+                fig_name=f"{pz_name}: similarity before vs after correlation "
+                f"({len(frame)} pairs)",
+            )
+        return figures
+
+    def _save_similarity_figures(
+        self,
+        pz_name: str,
+        image_type: str,
+        figures: Mapping[str, Callable],
+        formats: Sequence[str],
+    ) -> list[pathlib.Path]:
+        """Draw, write and close each ``{name: function}`` of *figures*. Never raises.
+
+        Files: ``<pzone>/figures/similarity/<pz>[_<type>]_similarity_<name>.<fmt>``.
+        They carry no parameter: re-running refreshes the same files.
+        """
+        import matplotlib.pyplot as plt
+
+        formats = [f for f in formats if f in ("png", "pdf", "svg", "jpg")]
+        suffix = "" if image_type == IMAGE_TYPE_OPTICAL else f"_{image_type}"
+        out_dir = self._similarity_figures_dir(pz_name)
+        written: list[pathlib.Path] = []
+        for name, build in figures.items():
+            fig = None
+            try:
+                fig = build()
+                if isinstance(fig, tuple):
+                    fig = fig[0]
+                out_dir.mkdir(parents=True, exist_ok=True)
+                for fmt in formats:
+                    path = out_dir / f"{pz_name}{suffix}_similarity_{name}.{fmt}"
+                    fig.savefig(path, dpi=120)
+                    written.append(path)
+            except Exception as exc:  # a figure must never cost the computation
+                logger.warning(f"Could not write similarity figure '{name}': {exc}")
+            finally:
+                if fig is not None:
+                    plt.close(fig)
+        if written:
+            logger.file(f"{len(written)} similarity figure(s) written to {out_dir}")
+        return written
 
     def _write_similarity_figures(
         self,
@@ -2705,54 +3027,27 @@ class Session:
     ) -> list[pathlib.Path]:
         """Write the dataset overview of a similarity run. Never raises.
 
-        ``<pzone>/figures/similarity/<pz>[_<type>]_similarity_{matrices,
-        by_sensor,validation}.<fmt>``. The validation figure needs at least
+        ``matrices``, ``by_sensor`` and ``validation``, through
+        :meth:`_save_similarity_figures`. The validation figure needs at least
         :data:`~geomulticorr.similarity.validation.MIN_VALIDATION_COUPLES`
         correlated couples; below that it is skipped with one info line.
-        File names carry no parameter: re-running refreshes the same files.
         """
-        import matplotlib.pyplot as plt
-
         from geomulticorr.similarity import validation as sim_val
         from geomulticorr.utils import gmc_functions as gmc_fn
 
-        formats = [f for f in formats if f in ("png", "pdf", "svg", "jpg")]
-        suffix = "" if image_type == IMAGE_TYPE_OPTICAL else f"_{image_type}"
-        stem = f"{pz_name}{suffix}_similarity"
-        out_dir = self.pz_dir(pz_name, PZ_KIND_FIGURES) / "similarity"
-        written: list[pathlib.Path] = []
-
-        def _save(build, name):
-            fig = None
-            try:
-                fig = build()
-                if isinstance(fig, tuple):
-                    fig = fig[0]
-                out_dir.mkdir(parents=True, exist_ok=True)
-                for fmt in formats:
-                    path = out_dir / f"{stem}_{name}.{fmt}"
-                    fig.savefig(path, dpi=120)
-                    written.append(path)
-            except Exception as exc:  # a figure must never cost the computation
-                logger.warning(f"Could not write similarity figure '{name}': {exc}")
-            finally:
-                if fig is not None:
-                    plt.close(fig)
-
         title = f"{pz_name} — {len(frame)} couples"
-        _save(
-            lambda: gmc_fn.plot_similarity_matrices(frame, fig_name=title), "matrices"
+        figures: dict[str, Callable] = {
+            "matrices": lambda: gmc_fn.plot_similarity_matrices(frame, fig_name=title),
+            "by_sensor": lambda: gmc_fn.plot_similarity_by_sensor(
+                frame, fig_name=title
+            ),
+        }
+        matched, table = self.similarity_validation(
+            pz_name, image_type, frame, plots=False
         )
-        _save(
-            lambda: gmc_fn.plot_similarity_by_sensor(frame, fig_name=title),
-            "by_sensor",
-        )
-
-        matched, table = self.similarity_validation(pz_name, image_type, frame)
         if len(matched) >= sim_val.MIN_VALIDATION_COUPLES:
-            _save(
-                lambda: gmc_fn.plot_similarity_validation(table, n=len(matched)),
-                "validation",
+            figures.update(
+                self._similarity_validation_figures(pz_name, matched, table, ())
             )
         else:
             logger.info(
@@ -2760,9 +3055,7 @@ class Session:
                 f"correlated couple(s), {sim_val.MIN_VALIDATION_COUPLES} needed. "
                 f"Re-run compute_thumbs_similarity after correlation and corrections."
             )
-        if written:
-            logger.file(f"Similarity figures written to {out_dir}")
-        return written
+        return self._save_similarity_figures(pz_name, image_type, figures, formats)
 
     #: ``**defaults`` accepted by :meth:`explore_similarity_pairs`; with
     #: ``strategy``, ``pz_name`` and ``image_type`` they are exactly the
