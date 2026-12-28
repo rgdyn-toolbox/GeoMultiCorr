@@ -16,8 +16,14 @@
 - `Session.corrections_gain_frame()`: the table behind these figures, one row per pair, step and
   component.
 - `gmc correct` records the gain (`gain_*`) and its figure, which the report shows.
+- **Docstring check.** A `pydoclint` pre-commit hook, also run by CI, asks for reST docstrings
+  (`:param:`, `:returns:`, `:raises:`, without `:type:`: the types come from the signature).
+  `.pydoclint-baseline.txt` lists the violations older than the hook, so that only new ones fail.
 
 ### Changed
+- The docstrings of `utils/gmc_functions.py`, `utils/_durations.py` and `utils/_grid.py` follow
+  this format, and three functions of `gmc_functions.py` got their missing type hints. The rest of
+  the package is still to be converted.
 - **The `_corrections_disp.jpg` dashboard fills its 3×3 grid**: the displacement density and the
   histograms are drawn twice, for all the corrected pixels and for the stable area only. The two
   densities share their cells and colour scale, the two histograms their displacement axis and bars.
