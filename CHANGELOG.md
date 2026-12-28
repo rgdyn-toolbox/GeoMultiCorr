@@ -19,6 +19,21 @@
 - **Docstring check.** A `pydoclint` pre-commit hook, also run by CI, asks for reST docstrings
   (`:param:`, `:returns:`, `:raises:`, without `:type:`: the types come from the signature).
   `.pydoclint-baseline.txt` lists the violations older than the hook, so that only new ones fail.
+- **Similarity control figure.** `Session.plot_similarity_pair(pz, left_key, right_key)` draws both
+  images of a measured couple and the density of their pixel values on stable ground, with the
+  1:1 line and the indices (R², Pearson, Spearman, `trial_peak_median`, `coh_mean`). It uses the grid,
+  the moving areas and the indices of the stored run, and warns when the images changed since. The
+  figure goes to `<pz>/figures/similarity/`. The plot itself, `plot_similarity_pair(left, right, mask)`,
+  takes any two arrays.
+- `compute_thumbs_similarity(pair_plots=n)`, also a key of the `similarity` section of `gmc`: write
+  this figure for the `n` best and the `n` worst couples.
+- **`similarity_validation` writes its figures** (`plots=True`, `formats=`), in `<pz>/figures/similarity/`:
+  the indices against what ASP achieved and, with `validation=True`, the similarity before vs after
+  correlation, as a table for all the indices and with one point per pair for `trial_peak_median`,
+  `coh_mean` and `trial_valid_frac` (`plot_similarity_before_after`).
+- `similarity.validation.before_after_frame()`: the per-pair table behind these figures. The matched
+  table also has the NMAD of each component (`nmad_corr_ew_m`, `nmad_corr_ns_m`).
+- `similarity.raster.read_couple()`: two images on one grid with their stable-ground mask, as `compare_rasters` measures them.
 
 ### Changed
 - The docstrings of `utils/gmc_functions.py`, `utils/_durations.py` and `utils/_grid.py` follow
