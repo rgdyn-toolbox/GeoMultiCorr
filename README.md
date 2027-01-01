@@ -192,21 +192,15 @@ python install_ASP.py
 
 Documentation is under development. Please be patient . . .
 
-In the meantime, explore the worked examples in [`notebooks/`](notebooks/):
+In the meantime, explore the worked examples in the
+[geomulticorr-demo](https://github.com/rgdyn-toolbox/geomulticorr-demo) repository:
 
 | Notebook | Description |
 |---|---|
-| [GMC_SinglePair.ipynb](notebooks/GMC_SinglePair.ipynb) | Single-pair correlation: load a pair, run ASP, visualise raw results |
-| [GMC_Corrections.ipynb](notebooks/GMC_Corrections.ipynb) | Apply the corrections pipeline; before/after comparison |
-| [GMC_project.ipynb](notebooks/GMC_project.ipynb) | Full project workflow: initialise session → create pairs → invert time series |
-| [GMC_ProjectContinuation.ipynb](notebooks/GMC_ProjectContinuation.ipynb) | Continue an existing project: load session, add new pairs, update results |
-| [GMC_project_sensor_mixed.ipynb](notebooks/GMC_project_sensor_mixed.ipynb) | Multi-sensor heterogeneous archive workflow |
-
-Launch with:
-
-```bash
-pixi run jupyter lab notebooks/     # or, in an activated environment: jupyter lab notebooks/
-```
+| [Single pair correlation](https://github.com/rgdyn-toolbox/geomulticorr-demo/blob/main/02_pair_processing/02_single_pair_correlation.ipynb) | Single-pair correlation: load a pair, run ASP, visualise raw results |
+| [Corrections applied](https://github.com/rgdyn-toolbox/geomulticorr-demo/blob/main/02_pair_processing/04_corrections_applied.ipynb) | Apply the corrections pipeline; before/after comparison |
+| [Project to inversion](https://github.com/rgdyn-toolbox/geomulticorr-demo/blob/main/04_time_series_inversion/01_project_to_inversion.ipynb) | Full project workflow: initialise session → create pairs → invert time series |
+| [Heterogeneous archive](https://github.com/rgdyn-toolbox/geomulticorr-demo/blob/main/05_multi_sensor/01_heterogeneous_archive.ipynb) | Multi-sensor heterogeneous archive workflow |
 
 ---
 
