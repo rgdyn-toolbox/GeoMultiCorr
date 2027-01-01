@@ -157,7 +157,7 @@ Contributors: keep version bumping in `pyproject.toml` unchanged until maintaine
 ## Documentation
 
 - Update docstrings for API changes
-- Add notebooks for new workflows (examples in `notebooks/`)
+- Add notebooks for new workflows to the [geomulticorr-demo](https://github.com/rgdyn-toolbox/geomulticorr-demo) repository, not to this one
 - Render markdown docs in `docs/` as needed
 
 ## Questions or Need Help?

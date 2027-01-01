@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.7] — 2027-01-01
+
+### Removed
+- **Example notebooks.** The `notebooks/` folder now lives in the
+  [geomulticorr-demo](https://github.com/rgdyn-toolbox/geomulticorr-demo) repository. The package is unchanged: neither the wheel nor the
+  sdist ever included them.
+
 ## [0.9.6] — 2026-12-26
 
 ### Added
